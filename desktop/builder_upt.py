@@ -175,19 +175,19 @@ class BuilderUPT(tk.Tk):
 
     def _build_worker(self) -> None:
         assert self.project is not None
-        output = self._build_root()
-        output.mkdir(parents=True, exist_ok=True)
-        env = os.environ.copy()
-        if self.project_kind == "CMake":
-            steps = [
-                ["cmake", "-S", str(self.project), "-B", str(output), "-DCMAKE_BUILD_TYPE=Release"],
-                ["cmake", "--build", str(output), "--config", "Release", "--parallel"],
-            ]
-        else:
-            env["CARGO_TARGET_DIR"] = str(output / "target")
-            steps = [["cargo", "build", "--manifest-path", str(self.project / "Cargo.toml"), "--release"]]
         ok = True
         try:
+            output = self._build_root()
+            output.mkdir(parents=True, exist_ok=True)
+            env = os.environ.copy()
+            if self.project_kind == "CMake":
+                steps = [
+                    ["cmake", "-S", str(self.project), "-B", str(output), "-DCMAKE_BUILD_TYPE=Release"],
+                    ["cmake", "--build", str(output), "--config", "Release", "--parallel"],
+                ]
+            else:
+                env["CARGO_TARGET_DIR"] = str(output / "target")
+                steps = [["cargo", "build", "--manifest-path", str(self.project / "Cargo.toml"), "--release"]]
             for command in steps:
                 code = self._run_step(command, env)
                 if code != 0:
