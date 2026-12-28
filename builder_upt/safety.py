@@ -1,7 +1,7 @@
 from __future__ import annotations
 import os
 import re
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from .errors import SafetyError
 
 ENV_BLOCKLIST = ("LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "PYTHONPATH", "PYTHONHOME", "NODE_OPTIONS", "RUBYOPT", "PERL5OPT")
@@ -33,9 +33,19 @@ def safe_output_root(cache_root: Path, project: Path, explicit: Path | None = No
     return base
 
 def validate_relative_artifact(root: Path, relative: str) -> Path:
+    if not isinstance(relative, str) or not relative or relative != relative.strip():
+        raise SafetyError("Artifact path must be a non-empty canonical relative path")
     raw = Path(relative)
-    if raw.is_absolute() or ".." in raw.parts:
-        raise SafetyError(f"Artifact path must stay inside output directory: {relative}")
+    windows_raw = PureWindowsPath(relative)
+    if (
+        "\\" in relative
+        or raw.is_absolute()
+        or windows_raw.is_absolute()
+        or windows_raw.drive
+        or any(part in ("", ".", "..") for part in relative.split("/"))
+        or any(ord(character) < 32 for character in relative)
+    ):
+        raise SafetyError(f"Artifact path must be a canonical relative path: {relative}")
     target = (root / raw).resolve()
     if root.resolve() not in target.parents and target != root.resolve():
         raise SafetyError(f"Artifact escapes output directory: {relative}")
