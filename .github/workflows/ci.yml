@@ -2,7 +2,7 @@ name: Builder-UPT CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "release/**", "fix/**"]
   pull_request:
   workflow_dispatch:
 
@@ -10,65 +10,63 @@ permissions:
   contents: read
 
 concurrency:
-  group: builder-upt-ci-${{ github.ref }}
+  group: builder-upt-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  tests:
-    name: Python ${{ matrix.python-version }} / ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+  test:
+    name: Test · ${{ matrix.os }} · Python ${{ matrix.python }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
-        python-version: ["3.11", "3.13"]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
     steps:
-      - name: Check out source
+      - name: Checkout
         uses: actions/checkout@v4
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
-      - name: Install test dependencies and project
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install package and test tools
         run: |
           python -m pip install --upgrade pip
-          python -m pip install pytest build
+          python -m pip install pytest
           python -m pip install -e .
-      - name: Compile project sources
-        run: python -m compileall -q builder_upt desktop tests
+      - name: Compile modules
+        run: python -m compileall -q builder_upt desktop packaging tests
       - name: Run test suite
         run: python -m pytest -q
-      - name: Smoke-test installed command
+      - name: CLI smoke test
         run: builder-upt --version
 
-  package:
-    name: Build Python distributions
+  cmake-integration:
+    name: CMake integration build
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Build wheel and source archive
+          python-version: "3.13"
+      - name: Install Builder-UPT
+        run: python -m pip install -e .
+      - name: Build the checked-in example through Builder-UPT
+        run: builder-upt build examples --yes
+      - name: Verify the build receipt
+        shell: bash
         run: |
-          python -m pip install --upgrade pip build
-          python -m build
-      - name: Verify package artifacts
-        run: |
-          test -n "$(find dist -maxdepth 1 -type f -name '*.whl' -print -quit)"
-          test -n "$(find dist -maxdepth 1 -type f -name '*.tar.gz' -print -quit)"
-      - name: Upload distributions
-        uses: actions/upload-artifact@v4
-        with:
-          name: builder-upt-python-distributions
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 14
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from builder_upt.executor import project_cache_path
+          receipt = project_cache_path(Path("examples")) / "builder-upt-receipt.json"
+          data = json.loads(receipt.read_text(encoding="utf-8"))
+          assert data["status"] == "succeeded", data
+          print(receipt)
+          PY
