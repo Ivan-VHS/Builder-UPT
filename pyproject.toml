@@ -16,7 +16,7 @@ dependencies = []
 freeze = ["pyinstaller>=6.0"]
 
 [project.scripts]
-builder-upt = "builder_upt.cli:main"
+builder-upt = "builder_upt.application:main"
 
 [tool.setuptools]
 packages = ["builder_upt"]
