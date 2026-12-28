@@ -1,0 +1,84 @@
+name: Builder-UPT CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, "maintenance/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: builder-upt-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  python-tests-and-package:
+    name: Python ${{ matrix.python-version }} tests and package
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install build and test tools
+        run: python -m pip install --upgrade pip build pytest
+      - name: Compile application and packaging modules
+        run: python -m compileall -q builder_upt desktop packaging
+      - name: Run regression suite
+        run: python -m pytest
+      - name: Build source and wheel distributions
+        run: python -m build
+      - name: Install built wheel and smoke-test CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --no-deps --force-reinstall dist/*.whl
+          builder-upt --version
+          builder-upt --help
+          builder-upt doctor
+      - name: Upload Python distributions
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: builder-upt-python-distributions
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-executables:
+    name: Windows GUI and CLI executables
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install application freeze and test tools
+        run: python -m pip install --upgrade pip ".[freeze]" pytest
+      - name: Build Windows GUI and CLI executables
+        shell: pwsh
+        run: .\packaging\build_windows_exe.ps1 -SkipInstaller
+      - name: Upload Windows executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: builder-upt-windows-executables
+          path: |
+            dist/Builder-UPT.exe
+            dist/builder-upt.exe
+          if-no-files-found: error
+          retention-days: 14
