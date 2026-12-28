@@ -1,0 +1,25 @@
+name: Feature request
+description: Propose a focused improvement to Builder-UPT.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What workflow or user problem is not handled well today?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome and acceptance criteria
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Alternatives and compatibility
+      description: Include alternatives considered and any platform or toolchain impact.
+    validations:
+      required: false
