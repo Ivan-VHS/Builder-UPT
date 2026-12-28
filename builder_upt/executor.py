@@ -11,6 +11,7 @@ from typing import Any, Callable
 from .errors import BuildError, SafetyError
 from .models import BuildPlan
 from .safety import clean_environment, safe_output_root, validate_command, validate_relative_artifact
+from .locking import exclusive_file_lock
 
 LogCallback = Callable[[str], None]
 
@@ -25,6 +26,12 @@ def run_plan(plan: BuildPlan, project: Path, *, output: Path | None = None,
         raise SafetyError("Build execution requires explicit confirmation")
     output_root = safe_output_root(default_cache_root(), project, output)
     output_root.mkdir(parents=True, exist_ok=True)
+    with exclusive_file_lock(output_root / ".builder-upt.lock"):
+        return _run_plan_locked(plan, project, output_root, log=log)
+
+
+def _run_plan_locked(plan: BuildPlan, project: Path, output_root: Path, *,
+                     log: LogCallback | None = None) -> dict[str, Any]:
     events: list[dict[str, Any]] = []
     started = datetime.now(timezone.utc).isoformat()
     build_env = clean_environment()
