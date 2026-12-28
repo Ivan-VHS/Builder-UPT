@@ -32,8 +32,9 @@ def _load_plan(project_root: Path, target_id: str | None) -> tuple[dict[str, Any
     plan = build_plan(data["project_id"], chosen, _steps(chosen["steps"]))
     return data, plan
 
-def _cmd_init(args: argparse.Namespace) -> int:
-    root = Path(args.path).expanduser().resolve()
+def create_manifest(path: str | Path, *, force: bool = False) -> Path:
+    """Create the starter project manifest without executing any build steps."""
+    root = Path(path).expanduser().resolve()
     project = detect_project(root)
     template = {
         "schema": "builder-upt.project.v1", "project_id": project.name.lower().replace(" ", "-"),
@@ -42,9 +43,14 @@ def _cmd_init(args: argparse.Namespace) -> int:
                      "steps": _default_steps(project.kind)}],
     }
     destination = root / "builder-upt.json"
-    if destination.exists() and not args.force:
+    if destination.exists() and not force:
         raise BuilderError("builder-upt.json already exists; pass --force to replace it")
     destination.write_text(json.dumps(template, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return destination
+
+
+def _cmd_init(args: argparse.Namespace) -> int:
+    destination = create_manifest(args.path, force=args.force)
     print(f"Created {destination}")
     print("Review every argv and target maturity before using `builder-upt build`.")
     return 0
