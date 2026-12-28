@@ -217,7 +217,7 @@ class BuilderWorkbench(tk.Tk):
             return
         approved = messagebox.askyesno(
             "Initialize project manifest",
-            f"Create a starter builder-upt.json in:\\n\\n{self.project.root}\\n\\nNo build commands will run.",
+            f"Create a starter builder-upt.json in:\n\n{self.project.root}\n\nNo build commands will run.",
             parent=self,
         )
         if not approved:
@@ -229,7 +229,7 @@ class BuilderWorkbench(tk.Tk):
             messagebox.showerror("Manifest creation failed", str(error), parent=self)
             return
         self.initialize_button.configure(state="disabled")
-        self._append(f"\\nMANIFEST CREATED  {created}\\nReview the generated target before building.")
+        self._append(f"\nMANIFEST CREATED  {created}\nReview the generated target before building.")
         self.status_var.set("MANIFEST CREATED  /  REVIEW BEFORE BUILD")
         self.release_status.configure(text="MANIFEST CREATED", fg=ACCENT)
         self.prepare_build()
@@ -239,10 +239,10 @@ class BuilderWorkbench(tk.Tk):
             from builder_upt.doctor import diagnostics
             report = diagnostics()
         except Exception as error:
-            self._append(f"\\nDOCTOR FAILED  {error}")
+            self._append(f"\nDOCTOR FAILED  {error}")
             messagebox.showerror("Diagnostics failed", str(error), parent=self)
             return
-        self._append("\\nHOST + TOOLCHAIN DIAGNOSTICS\\n" + json.dumps(report, indent=2, ensure_ascii=False))
+        self._append("\nHOST + TOOLCHAIN DIAGNOSTICS\n" + json.dumps(report, indent=2, ensure_ascii=False))
 
     def prepare_build(self) -> None:
         if not self.project:
