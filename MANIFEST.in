@@ -1,0 +1,9 @@
+include README.md LICENSE CHANGELOG.md VERSION
+recursive-include builder_upt *.py py.typed
+recursive-include desktop *.py
+recursive-include packaging *.py *.ps1 *.iss *.sh
+recursive-include docs *.md *.png
+recursive-include examples *.cpp CMakeLists.txt *.json
+recursive-include reaper-ops *.rpr *.md
+
+include builder-upt.example.json

@@ -3,17 +3,16 @@ import argparse
 import json
 import os
 import platform
-import re
 import sys
+import re
 from pathlib import Path
 from typing import Any
 from . import __version__
 from .detect import detect_project, inventory
 from .doctor import diagnostics
 from .errors import BuilderError
-from .executor import run_plan
-from .manifest import load_manifest
-from .models import BuildStep
+from .executor import run_plan, project_cache_path, default_cache_root
+from .manifest import load_manifest, write_starter_manifest
 from .packaging import create_portable_zip, write_checksums
 from .planner import build_plan
 
@@ -35,39 +34,13 @@ def _load_plan(project_root: Path, target_id: str | None) -> tuple[dict[str, Any
 def _cmd_init(args: argparse.Namespace) -> int:
     root = Path(args.path).expanduser().resolve()
     project = detect_project(root)
-    template = {
-        "schema": "builder-upt.project.v1", "project_id": project.name.lower().replace(" ", "-"),
-        "name": project.name, "version": "0.1.0", "description": "",
-        "targets": [{"target_id": f"{platform.system().lower()}-{platform.machine().lower()}", "maturity": "partial",
-                     "steps": _default_steps(project.kind)}],
-    }
     destination = root / "builder-upt.json"
     if destination.exists() and not args.force:
         raise BuilderError("builder-upt.json already exists; pass --force to replace it")
-    destination.write_text(json.dumps(template, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_starter_manifest(project, destination, overwrite=args.force)
     print(f"Created {destination}")
     print("Review every argv and target maturity before using `builder-upt build`.")
     return 0
-
-def _default_steps(kind: str) -> list[dict[str, Any]]:
-    if kind == "cmake":
-        return [
-            {"step_id": "configure", "dependencies": [], "toolchain": "cmake", "argv": ["cmake", "-S", ".", "-B", "{output}", "-DCMAKE_BUILD_TYPE=Release"]},
-            {"step_id": "compile", "dependencies": ["configure"], "toolchain": "cmake", "argv": ["cmake", "--build", "{output}", "--config", "Release", "--parallel"]},
-        ]
-    if kind == "cargo":
-        return [{"step_id": "compile", "dependencies": [], "toolchain": "cargo", "argv": ["cargo", "build", "--release"]}]
-    if kind == "dotnet":
-        return [{"step_id": "publish", "dependencies": [], "toolchain": "dotnet", "argv": ["dotnet", "publish", "-c", "Release", "--no-self-contained"]}]
-    if kind == "go":
-        return [{"step_id": "compile", "dependencies": [], "toolchain": "go", "argv": ["go", "build", "./..."]}]
-    if kind == "python":
-        return [{"step_id": "test", "dependencies": [], "toolchain": "python", "argv": [sys.executable, "-m", "pytest"]}]
-    if kind == "node":
-        return [{"step_id": "test", "dependencies": [], "toolchain": "npm", "argv": ["npm", "test", "--"]}]
-    if kind == "java":
-        return [{"step_id": "test", "dependencies": [], "toolchain": "maven", "argv": ["mvn", "-B", "test"]}]
-    return [{"step_id": "build", "dependencies": [], "toolchain": "make", "argv": ["make", "-j2"]}]
 
 def _cmd_inspect(args: argparse.Namespace) -> int:
     project = detect_project(Path(args.path))
@@ -85,18 +58,10 @@ def _cmd_plan(args: argparse.Namespace) -> int:
 def _cmd_build(args: argparse.Namespace) -> int:
     root = Path(args.path).expanduser().resolve()
     data, plan = _load_plan(root, args.target)
-    # Placeholder interpolation is deliberately constrained to known output token.
-    import dataclasses
-    output = Path(args.output).expanduser().resolve() if args.output else None
+    # The executor expands only the two documented path tokens.
+    output = Path(args.output).expanduser().resolve() if args.output else project_cache_path(root)
     from .safety import safe_output_root
-    from .executor import default_cache_root
     root_out = safe_output_root(default_cache_root(), root, output)
-    root_out.mkdir(parents=True, exist_ok=True)
-    steps = []
-    for step in plan.ordered_steps:
-        argv = tuple(part.replace("{output}", str(root_out)) for part in step.argv)
-        steps.append(dataclasses.replace(step, argv=argv))
-    plan = dataclasses.replace(plan, ordered_steps=tuple(steps))
     if not args.yes:
         raise BuilderError("Build not started. Use --yes after reviewing `builder-upt plan`.")
     receipt = run_plan(plan, root, output=root_out, confirm=True, log=print)
@@ -105,7 +70,8 @@ def _cmd_build(args: argparse.Namespace) -> int:
 
 def _cmd_package(args: argparse.Namespace) -> int:
     source = Path(args.source).expanduser().resolve()
-    output_dir = Path(args.output).expanduser().resolve()
+    output_dir = (Path(args.output).expanduser().resolve() if args.output else
+                  default_cache_root() / "Builder-UPT" / "packages")
     def safe_label(value: str, fallback: str) -> str:
         label = re.sub(r"[^A-Za-z0-9._-]+", "-", value.strip()).strip(".-_")
         if not label or label in {".", ".."}:
@@ -149,7 +115,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_cmd_build)
     p = sub.add_parser("package", help="Create filtered portable ZIP and checksums")
     p.add_argument("source")
-    p.add_argument("--output", default="dist")
+    p.add_argument("--output", default=None, help="Output directory (defaults to the per-user Builder-UPT package cache)")
     p.add_argument("--name")
     p.add_argument("--version", default="0.1.0")
     p.add_argument("--platform", default=platform.system().lower())

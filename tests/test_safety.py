@@ -20,3 +20,13 @@ def test_env_injection_variables_are_removed():
 
 def test_artifact_path_traversal_is_blocked(tmp_path):
     with pytest.raises(SafetyError): validate_relative_artifact(tmp_path, "../../outside")
+
+@pytest.mark.parametrize("bad", [r"C:\\temp\\escape.exe", "../escape.exe", "/tmp/escape.exe", "a/../../b"])
+def test_windows_and_posix_artifact_traversal_is_blocked(tmp_path, bad):
+    with pytest.raises(SafetyError):
+        validate_relative_artifact(tmp_path, bad)
+
+
+def test_windows_shell_path_is_blocked_even_on_posix():
+    with pytest.raises(SafetyError):
+        validate_command([r"C:\\Windows\\System32\\cmd.exe", "/c", "echo unsafe"])

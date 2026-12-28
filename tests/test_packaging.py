@@ -18,3 +18,13 @@ def test_portable_package_filters_secrets_and_hashes(tmp_path):
         assert "node_modules/junk.txt" not in names
         manifest=json.loads(archive.read("BUILDER-UPT-MANIFEST.json"))
         assert manifest["version"] == "1.2.3"
+
+
+def test_package_cannot_be_created_inside_source_tree(tmp_path):
+    import pytest
+    from builder_upt.errors import PackageError
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "app.txt").write_text("ok", encoding="utf-8")
+    with pytest.raises(PackageError, match="outside the source tree"):
+        create_portable_zip(source, source / "dist" / "app.zip")

@@ -34,3 +34,67 @@ def test_missing_expected_artifact_fails(tmp_path):
     source=tmp_path/"src"; source.mkdir()
     with pytest.raises(Exception, match="Expected artifact is missing"):
         run_plan(plan, source, output=tmp_path/"cache", confirm=True)
+
+
+def test_failed_build_writes_failure_receipt(tmp_path):
+    source = tmp_path / "src"
+    source.mkdir()
+    output = tmp_path / "cache"
+    plan = BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", (
+        BuildStep("fail", (), "python", ("python", "-c", "raise SystemExit(9)")),
+    ))
+    with pytest.raises(Exception, match="exit code 9"):
+        run_plan(plan, source, output=output, confirm=True)
+    import json
+    receipt = json.loads((output / "builder-upt-receipt.json").read_text(encoding="utf-8"))
+    assert receipt["status"] == "failed"
+    assert receipt["steps"][0]["exit_code"] == 9
+
+
+def test_output_and_project_tokens_are_expanded(tmp_path):
+    source = tmp_path / "src"
+    source.mkdir()
+    output = tmp_path / "cache"
+    code = "from pathlib import Path; import sys; Path(sys.argv[1]).write_text(sys.argv[2])"
+    plan = BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", (
+        BuildStep("write", (), "python", ("python", "-c", code, "{output}/value.txt", "{project}"), ("value.txt",)),
+    ))
+    receipt = run_plan(plan, source, output=output, confirm=True)
+    assert (output / "value.txt").read_text(encoding="utf-8") == str(source.resolve())
+    assert receipt["artifacts"][0]["status"] == "verified"
+
+
+def test_default_cache_paths_do_not_collide_for_same_named_projects(tmp_path):
+    from builder_upt.executor import project_cache_path
+    first = tmp_path / "one" / "same"
+    second = tmp_path / "two" / "same"
+    first.mkdir(parents=True)
+    second.mkdir(parents=True)
+    assert project_cache_path(first) != project_cache_path(second)
+
+
+def test_timeout_writes_receipt_and_stops_command(tmp_path):
+    source = tmp_path / "src"
+    source.mkdir()
+    output = tmp_path / "cache"
+    plan = BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", (
+        BuildStep("sleep", (), "python", ("python", "-c", "import time; time.sleep(5)"), timeout_seconds=1),
+    ))
+    with pytest.raises(Exception, match="timed out"):
+        run_plan(plan, source, output=output, confirm=True)
+    import json
+    receipt = json.loads((output / "builder-upt-receipt.json").read_text(encoding="utf-8"))
+    assert receipt["status"] == "failed"
+    assert receipt["steps"][0]["status"] == "timeout"
+
+
+def test_streaming_build_logs_command_output(tmp_path):
+    source = tmp_path / "src"
+    source.mkdir()
+    output = tmp_path / "cache"
+    logged = []
+    plan = BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", (
+        BuildStep("say", (), "python", ("python", "-c", "print('live-output')")),
+    ))
+    run_plan(plan, source, output=output, confirm=True, log=logged.append)
+    assert "live-output" in logged
