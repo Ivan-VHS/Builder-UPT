@@ -75,8 +75,8 @@ class BuilderWorkbench(tk.Tk):
         style.map("Treeview", background=[("selected", "#3B3520")], foreground=[("selected", TEXT)])
 
     def _card(self, parent: tk.Widget, title: str) -> ttk.Frame:
-        frame = ttk.Frame(parent, style="Panel.TFrame", padding=14)
-        ttk.Label(frame, text=title, foreground=ACCENT, font=("Segoe UI Semibold", 9)).pack(anchor="w", pady=(0, 10))
+        frame = ttk.Frame(parent, style="Sovereign.Surface.TFrame", padding=14)
+        ttk.Label(frame, text=title, style="Sovereign.Eyebrow.TLabel").pack(anchor="w", pady=(0, 10))
         return frame
 
     def _layout(self) -> None:
