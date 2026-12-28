@@ -7,6 +7,7 @@ the local build runner into a sandbox.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Literal
 
 POLL_INTERVAL_MS = 730
@@ -27,10 +28,15 @@ class RuntimeSnapshot:
             ("memory_percent", self.memory_percent),
             ("io_wait_percent", self.io_wait_percent),
         ):
-            if not 0.0 <= value <= 100.0:
-                raise ValueError(f"{label} must be in the range 0..100")
-        if self.queue_depth < 0:
-            raise ValueError("queue_depth must not be negative")
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or not 0.0 <= value <= 100.0
+            ):
+                raise ValueError(f"{label} must be a finite number in the range 0..100")
+        if isinstance(self.queue_depth, bool) or not isinstance(self.queue_depth, int) or self.queue_depth < 0:
+            raise ValueError("queue_depth must be a non-negative integer")
 
 
 def heat_band(snapshot: RuntimeSnapshot) -> Literal["cool", "warm", "hot", "critical"]:
@@ -52,10 +58,10 @@ def worker_budget(
     configured_limit: int,
 ) -> int:
     """Calculate a deterministic worker ceiling; never returns less than one."""
-    if cpu_count < 1:
-        raise ValueError("cpu_count must be at least one")
-    if configured_limit < 1:
-        raise ValueError("configured_limit must be at least one")
+    if isinstance(cpu_count, bool) or not isinstance(cpu_count, int) or cpu_count < 1:
+        raise ValueError("cpu_count must be a positive integer")
+    if isinstance(configured_limit, bool) or not isinstance(configured_limit, int) or configured_limit < 1:
+        raise ValueError("configured_limit must be a positive integer")
 
     ceiling = min(cpu_count, configured_limit)
     band = heat_band(snapshot)
@@ -75,10 +81,14 @@ def retry_delay_ms(
     max_delay_ms: int = MAX_RETRY_DELAY_MS,
 ) -> int:
     """Capped exponential backoff. attempt=1 returns the base delay."""
-    if attempt < 1:
-        raise ValueError("attempt must be at least one")
-    if base_delay_ms < 0 or max_delay_ms < 0:
-        raise ValueError("retry delays must not be negative")
+    if isinstance(attempt, bool) or not isinstance(attempt, int) or attempt < 1:
+        raise ValueError("attempt must be a positive integer")
+    if (
+        isinstance(base_delay_ms, bool) or not isinstance(base_delay_ms, int)
+        or isinstance(max_delay_ms, bool) or not isinstance(max_delay_ms, int)
+        or base_delay_ms < 0 or max_delay_ms < 0
+    ):
+        raise ValueError("retry delays must be non-negative integers")
     delay = min(base_delay_ms, max_delay_ms)
     for _ in range(attempt - 1):
         if delay >= max_delay_ms:
@@ -101,10 +111,16 @@ def retry_disposition(
     An ambiguous side effect always requires reconciliation before retrying.
     Build commands remain non-retryable unless their manifest explicitly opts in.
     """
-    if not operation.strip():
+    if not isinstance(operation, str) or not operation.strip():
         raise ValueError("operation is required")
-    if attempt < 1 or max_attempts < 1 or attempt > max_attempts:
-        raise ValueError("attempt counters are outside the configured budget")
+    if not isinstance(idempotent, bool) or not isinstance(transient_failure, bool) or not isinstance(ambiguous_side_effect, bool):
+        raise ValueError("retry policy flags must be booleans")
+    if (
+        isinstance(attempt, bool) or not isinstance(attempt, int)
+        or isinstance(max_attempts, bool) or not isinstance(max_attempts, int)
+        or attempt < 1 or max_attempts < 1 or attempt > max_attempts
+    ):
+        raise ValueError("attempt counters are outside the configured integer budget")
     if ambiguous_side_effect:
         return "reconcile-first"
     if not idempotent or not transient_failure or attempt >= max_attempts:
@@ -114,8 +130,12 @@ def retry_disposition(
 
 def should_emit_snapshot(now_ms: int, last_emit_ms: int | None) -> bool:
     """Throttle local telemetry to 730 ms; callers must use monotonic time."""
-    if now_ms < 0 or (last_emit_ms is not None and last_emit_ms < 0):
-        raise ValueError("monotonic timestamps must not be negative")
+    if isinstance(now_ms, bool) or not isinstance(now_ms, int) or now_ms < 0:
+        raise ValueError("now_ms must be a non-negative integer")
+    if last_emit_ms is not None and (
+        isinstance(last_emit_ms, bool) or not isinstance(last_emit_ms, int) or last_emit_ms < 0
+    ):
+        raise ValueError("last_emit_ms must be a non-negative integer")
     return last_emit_ms is None or now_ms - last_emit_ms >= POLL_INTERVAL_MS
 
 
