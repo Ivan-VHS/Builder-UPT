@@ -27,11 +27,11 @@ def validate_manifest(data: Any) -> None:
         if not isinstance(target, dict):
             raise ManifestError("Target entries must be objects")
         target_id = target.get("target_id")
-        if not isinstance(target_id, str) or not target_id or target_id in ids:
+        if not isinstance(target_id, str) or not target_id.strip() or target_id in ids:
             raise ManifestError("Target IDs must be non-empty and unique")
         ids.add(target_id)
         maturity = target.get("maturity", "partial")
-        if maturity not in {"verified", "partial", "experimental"}:
+        if not isinstance(maturity, str) or maturity not in {"verified", "partial", "experimental"}:
             raise ManifestError(f"Unsupported target maturity: {maturity}")
         steps = target.get("steps")
         if not isinstance(steps, list) or not steps:
@@ -41,18 +41,31 @@ def validate_manifest(data: Any) -> None:
             if not isinstance(step, dict):
                 raise ManifestError("Build steps must be objects")
             sid = step.get("step_id")
-            if not isinstance(sid, str) or not sid or sid in step_ids:
+            if not isinstance(sid, str) or not sid.strip() or sid in step_ids:
                 raise ManifestError(f"Step IDs must be unique in target {target_id}")
             step_ids.add(sid)
             argv = step.get("argv")
-            if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x for x in argv):
+            if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x.strip() for x in argv):
                 raise ManifestError(f"Step {sid} must have a non-empty argv string array")
             dependencies = step.get("dependencies", [])
-            if not isinstance(dependencies, list) or not all(isinstance(x, str) and x for x in dependencies):
+            if not isinstance(dependencies, list) or not all(isinstance(x, str) and x.strip() for x in dependencies):
                 raise ManifestError(f"Step {sid} dependencies must be a string array")
             artifacts = step.get("expected_artifacts", [])
-            if not isinstance(artifacts, list) or not all(isinstance(x, str) and x for x in artifacts):
+            if not isinstance(artifacts, list) or not all(isinstance(x, str) and x.strip() for x in artifacts):
                 raise ManifestError(f"Step {sid} expected_artifacts must be a string array")
             timeout = step.get("timeout_seconds", 1800)
-            if not isinstance(timeout, int) or timeout < 1 or timeout > 86400:
+            if type(timeout) is not int or timeout < 1 or timeout > 86400:
                 raise ManifestError(f"Invalid timeout for step {sid}")
+
+        # Resolve graph references only after collecting every step ID so
+        # forward dependencies remain valid and typos fail during inspection.
+        for step in steps:
+            sid = step["step_id"]
+            dependencies = step.get("dependencies", [])
+            if len(dependencies) != len(set(dependencies)):
+                raise ManifestError(f"Step {sid} contains duplicate dependencies")
+            for dependency in dependencies:
+                if dependency not in step_ids:
+                    raise ManifestError(f"Step {sid} references unknown dependency {dependency}")
+                if dependency == sid:
+                    raise ManifestError(f"Step {sid} cannot depend on itself")

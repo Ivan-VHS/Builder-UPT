@@ -3,6 +3,7 @@ import pytest
 from builder_upt.errors import SafetyError
 from builder_upt.models import BuildPlan, BuildStep
 from builder_upt.executor import run_plan
+from builder_upt.safety import validate_relative_artifact
 
 def test_execution_requires_explicit_confirmation(tmp_path):
     plan=BuildPlan("builder-upt.build-plan.v1", "demo", "test", "verified", (BuildStep("version", (), "python", ("python", "--version")),))
@@ -34,3 +35,32 @@ def test_missing_expected_artifact_fails(tmp_path):
     source=tmp_path/"src"; source.mkdir()
     with pytest.raises(Exception, match="Expected artifact is missing"):
         run_plan(plan, source, output=tmp_path/"cache", confirm=True)
+
+
+@pytest.mark.parametrize("relative", [
+    "../escape.bin",
+    "C:/outside.bin",
+    "folder\\\\nested.bin",
+    "./artifact.bin",
+    "folder//artifact.bin",
+    "",
+])
+def test_artifact_paths_must_be_portable_and_canonical(tmp_path, relative):
+    root = tmp_path / "cache"
+    root.mkdir()
+    with pytest.raises(SafetyError):
+        validate_relative_artifact(root, relative)
+
+
+def test_artifact_symlink_cannot_escape_output_root(tmp_path):
+    root = tmp_path / "cache"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    link = root / "linked"
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("directory symlinks are unavailable on this platform")
+    with pytest.raises(SafetyError):
+        validate_relative_artifact(root, "linked/artifact.bin")
