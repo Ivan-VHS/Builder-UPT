@@ -95,3 +95,12 @@ def test_runtime_policy_cli_reports_budget_without_execution(capsys: pytest.Capt
     assert '"heat_band": "hot"' in output
     assert '"worker_budget": 3' in output
     assert '"execution_started": false' in output
+
+
+def test_runtime_cli_rejects_invalid_snapshot_as_builder_error() -> None:
+    from builder_upt.cli import build_parser
+    from builder_upt.errors import BuilderError
+
+    args = build_parser().parse_args(["runtime", "--cpu-percent", "101"])
+    with pytest.raises(BuilderError):
+        args.func(args)
