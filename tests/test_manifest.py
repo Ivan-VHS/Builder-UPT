@@ -57,3 +57,18 @@ def test_non_string_maturity_rejected_without_type_error():
     value["targets"][0]["maturity"] = []
     with pytest.raises(ManifestError, match="Unsupported target maturity"):
         validate_manifest(value)
+
+
+
+def test_whitespace_only_command_argument_rejected():
+    value = valid()
+    value["targets"][0]["steps"][0]["argv"] = ["cmake", "   "]
+    with pytest.raises(ManifestError, match="argv string array"):
+        validate_manifest(value)
+
+
+def test_whitespace_only_artifact_path_rejected():
+    value = valid()
+    value["targets"][0]["steps"][0]["expected_artifacts"] = ["   "]
+    with pytest.raises(ManifestError, match="expected_artifacts"):
+        validate_manifest(value)
