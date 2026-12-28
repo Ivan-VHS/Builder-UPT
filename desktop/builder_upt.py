@@ -30,9 +30,10 @@ PANEL_HI = "#171B1F"
 LINE = "#343A40"
 TEXT = "#F5F6F4"
 MUTED = "#A4ACB0"
-ACCENT = "#F4D34E"
-GREEN = "#85C99A"
-RED = "#E17D75"
+ACCENT = "#71A8F8"
+ACCENT_SECONDARY = "#F0C56D"
+GREEN = "#71D3A0"
+RED = "#FF7D82"
 
 class BuilderWorkbench(tk.Tk):
     def __init__(self) -> None:
