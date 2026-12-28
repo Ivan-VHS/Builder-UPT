@@ -18,8 +18,12 @@ freeze = ["pyinstaller>=6.0"]
 [project.scripts]
 builder-upt = "builder_upt.cli:main"
 
+[project.gui-scripts]
+builder-upt-studio = "desktop.builder_upt:main"
+
 [tool.setuptools]
-packages = ["builder_upt"]
+packages = ["builder_upt", "desktop"]
+include-package-data = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
