@@ -30,16 +30,24 @@ PANEL_HI = "#171B1F"
 LINE = "#343A40"
 TEXT = "#F5F6F4"
 MUTED = "#A4ACB0"
-ACCENT = "#F4D34E"
-GREEN = "#85C99A"
-RED = "#E17D75"
+ACCENT = "#71A8F8"
+ACCENT_SECONDARY = "#F0C56D"
+GREEN = "#71D3A0"
+RED = "#FF7D82"
 
 class BuilderWorkbench(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title("Builder-UPT · Project Foundry")
-        self.geometry("1360x860")
-        self.minsize(1040, 680)
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        target_width = min(1600, int(screen_width * 0.94), int(screen_height * 0.90 * 16 / 9))
+        target_width = max(920, target_width)
+        target_height = round(target_width * 9 / 16)
+        left = max(0, (screen_width - target_width) // 2)
+        top = max(0, (screen_height - target_height) // 2)
+        self.geometry(f"{target_width}x{target_height}+{left}+{top}")
+        self.minsize(min(920, target_width), round(min(920, target_width) * 9 / 16))
         self.configure(bg=BG)
         self.project = None
         self.manifest = None
@@ -74,8 +82,8 @@ class BuilderWorkbench(tk.Tk):
         style.map("Treeview", background=[("selected", "#3B3520")], foreground=[("selected", TEXT)])
 
     def _card(self, parent: tk.Widget, title: str) -> ttk.Frame:
-        frame = ttk.Frame(parent, style="Panel.TFrame", padding=14)
-        ttk.Label(frame, text=title, foreground=ACCENT, font=("Segoe UI Semibold", 9)).pack(anchor="w", pady=(0, 10))
+        frame = ttk.Frame(parent, style="Sovereign.Surface.TFrame", padding=14)
+        ttk.Label(frame, text=title, style="Sovereign.Eyebrow.TLabel").pack(anchor="w", pady=(0, 10))
         return frame
 
     def _layout(self) -> None:
