@@ -30,6 +30,9 @@ Python 3.11+ and Tk support are required. Install the package into a virtual env
 
 ~~~sh
 python -m pip install .
+builder-upt                 # opens the unified desktop workbench
+python -m builder_upt        # same application entry point
+builder-upt gui              # explicit desktop launch
 builder-upt inspect ./path/to/project
 builder-upt init ./path/to/project
 builder-upt plan ./path/to/project
