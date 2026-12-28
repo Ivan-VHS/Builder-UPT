@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 import queue
+import sys
 import threading
 import tkinter as tk
 from pathlib import Path
@@ -15,15 +16,23 @@ from builder_upt.planner import build_plan
 from builder_upt.safety import safe_output_root
 from builder_upt.executor import default_cache_root
 
-BG = "#0B0D10"
-PANEL = "#14181D"
-PANEL_HI = "#1B2229"
-LINE = "#303841"
-TEXT = "#F1F4F6"
-MUTED = "#89949D"
-ACCENT = "#FFD400"
-GREEN = "#8DD89C"
-RED = "#FF8C82"
+_SOVEREIGN_UI_DIR = Path(__file__).resolve().parents[1] / "design-system" / "sovereign"
+if _SOVEREIGN_UI_DIR.is_dir():
+    sys.path.insert(0, str(_SOVEREIGN_UI_DIR))
+try:
+    from sovereign_tk import apply_sovereign_theme
+except ImportError:  # Source distributions may omit optional design assets.
+    apply_sovereign_theme = None
+
+BG = "#08090B"
+PANEL = "#111417"
+PANEL_HI = "#171B1F"
+LINE = "#343A40"
+TEXT = "#F5F6F4"
+MUTED = "#A4ACB0"
+ACCENT = "#F4D34E"
+GREEN = "#85C99A"
+RED = "#E17D75"
 
 class BuilderWorkbench(tk.Tk):
     def __init__(self) -> None:
@@ -45,6 +54,8 @@ class BuilderWorkbench(tk.Tk):
         self.bind("<Control-r>", lambda _event: self.prepare_build())
 
     def _style(self) -> None:
+        if apply_sovereign_theme is not None:
+            apply_sovereign_theme(self)
         style = ttk.Style(self)
         style.theme_use("clam")
         style.configure(".", background=BG, foreground=TEXT, font=("Segoe UI", 10))
@@ -54,13 +65,13 @@ class BuilderWorkbench(tk.Tk):
         style.configure("Muted.TLabel", background=PANEL, foreground=MUTED)
         style.configure("Accent.TButton", background=ACCENT, foreground="#101214", padding=(15, 10), borderwidth=0,
                         font=("Segoe UI Semibold", 10))
-        style.map("Accent.TButton", background=[("active", "#FFE45C"), ("disabled", "#645A20")])
+        style.map("Accent.TButton", background=[("active", "#FFE27A"), ("disabled", "#645A20")])
         style.configure("Quiet.TButton", background=PANEL_HI, foreground=TEXT, padding=(12, 9), borderwidth=0)
         style.map("Quiet.TButton", background=[("active", "#29323B")])
         style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT, rowheight=29,
                         borderwidth=0, font=("Segoe UI", 9))
         style.configure("Treeview.Heading", background=PANEL_HI, foreground=MUTED, relief="flat", font=("Segoe UI Semibold", 9))
-        style.map("Treeview", background=[("selected", "#343C42")], foreground=[("selected", TEXT)])
+        style.map("Treeview", background=[("selected", "#3B3520")], foreground=[("selected", TEXT)])
 
     def _card(self, parent: tk.Widget, title: str) -> ttk.Frame:
         frame = ttk.Frame(parent, style="Panel.TFrame", padding=14)
