@@ -40,23 +40,48 @@ def collect_files(source: Path, *, include_hidden: bool = False) -> list[Path]:
 
 def create_portable_zip(source: Path, destination: Path, *, product_name: str | None = None,
                         version: str = "0.0.0", platform: str = "unknown", arch: str = "unknown") -> dict[str, Any]:
+    source = source.resolve(strict=True)
+    destination = destination.expanduser().resolve()
+    if destination == source or source in destination.parents:
+        raise PackageError("Package destination must stay outside the source tree")
     files = collect_files(source)
     if not files:
         raise PackageError("No eligible files found to package")
-    destination = destination.resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     manifest_files = []
     temp = destination.with_suffix(destination.suffix + ".tmp")
     try:
         with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
             for path in files:
-                relative = path.relative_to(source.resolve()).as_posix()
-                archive.write(path, relative)
-                manifest_files.append({"path": relative, "size": path.stat().st_size, "sha256": sha256_file(path)})
+                relative = path.relative_to(source).as_posix()
+                info = zipfile.ZipInfo(relative, date_time=(1980, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = 0o100644 << 16
+                payload = path.read_bytes()
+                info.file_size = len(payload)
+                archive.writestr(info, payload, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+                manifest_files.append({"path": relative, "size": len(payload), "sha256": hashlib.sha256(payload).hexdigest()})
+            source_date_epoch = os.environ.get("SOURCE_DATE_EPOCH")
+            if source_date_epoch is not None:
+                try:
+                    epoch = int(source_date_epoch)
+                    if epoch < 0:
+                        raise ValueError("negative epoch")
+                    created_at = datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat()
+                except (ValueError, OverflowError, OSError) as exc:
+                    raise PackageError("SOURCE_DATE_EPOCH must be a valid non-negative Unix timestamp") from exc
+            else:
+                epoch = None
+                created_at = None
             package_manifest = {"schema": "builder-upt.package-manifest.v1", "name": product_name or source.name,
                                 "version": version, "platform": platform, "architecture": arch,
-                                "created_at": datetime.now(timezone.utc).isoformat(), "files": manifest_files}
-            archive.writestr("BUILDER-UPT-MANIFEST.json", json.dumps(package_manifest, indent=2, ensure_ascii=False))
+                                "created_at": created_at, "source_date_epoch": epoch,
+                                "reproducible": True, "files": manifest_files}
+            manifest_info = zipfile.ZipInfo("BUILDER-UPT-MANIFEST.json", date_time=(1980, 1, 1, 0, 0, 0))
+            manifest_info.compress_type = zipfile.ZIP_DEFLATED
+            manifest_info.external_attr = 0o100644 << 16
+            archive.writestr(manifest_info, json.dumps(package_manifest, indent=2, ensure_ascii=False),
+                             compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
         temp.replace(destination)
     except (OSError, zipfile.BadZipFile) as exc:
         temp.unlink(missing_ok=True)
