@@ -47,20 +47,65 @@ class BuilderWorkbench(tk.Tk):
     def _style(self) -> None:
         style = ttk.Style(self)
         style.theme_use("clam")
+
         style.configure(".", background=BG, foreground=TEXT, font=("Segoe UI", 10))
         style.configure("TFrame", background=BG)
         style.configure("Panel.TFrame", background=PANEL)
         style.configure("TLabel", background=PANEL, foreground=TEXT)
         style.configure("Muted.TLabel", background=PANEL, foreground=MUTED)
-        style.configure("Accent.TButton", background=ACCENT, foreground="#101214", padding=(15, 10), borderwidth=0,
+        style.configure("Eyebrow.TLabel", background=BG, foreground=ACCENT,
+                        font=("Segoe UI Semibold", 9))
+        style.configure("PageTitle.TLabel", background=BG, foreground=TEXT,
+                        font=("Segoe UI Semibold", 20))
+        style.configure("SectionTitle.TLabel", background=PANEL, foreground=TEXT,
+                        font=("Segoe UI Semibold", 11))
+
+        style.configure("Accent.TButton", background=ACCENT, foreground="#101214",
+                        padding=(16, 11), borderwidth=0, relief="flat",
                         font=("Segoe UI Semibold", 10))
-        style.map("Accent.TButton", background=[("active", "#FFE45C"), ("disabled", "#645A20")])
-        style.configure("Quiet.TButton", background=PANEL_HI, foreground=TEXT, padding=(12, 9), borderwidth=0)
-        style.map("Quiet.TButton", background=[("active", "#29323B")])
-        style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT, rowheight=29,
-                        borderwidth=0, font=("Segoe UI", 9))
-        style.configure("Treeview.Heading", background=PANEL_HI, foreground=MUTED, relief="flat", font=("Segoe UI Semibold", 9))
-        style.map("Treeview", background=[("selected", "#343C42")], foreground=[("selected", TEXT)])
+        style.map("Accent.TButton",
+                  background=[("pressed", "#D9B600"), ("active", "#FFE45C"),
+                              ("disabled", "#645A20")],
+                  foreground=[("disabled", "#B9B285")])
+
+        style.configure("Quiet.TButton", background=PANEL_HI, foreground=TEXT,
+                        padding=(13, 10), borderwidth=1, relief="flat")
+        style.map("Quiet.TButton",
+                  background=[("pressed", "#101418"), ("active", "#29323B")],
+                  bordercolor=[("focus", ACCENT)])
+
+        style.configure("TEntry", fieldbackground=PANEL_HI, foreground=TEXT,
+                        insertcolor=TEXT, bordercolor=LINE, padding=(9, 8))
+        style.map("TEntry", bordercolor=[("focus", ACCENT), ("disabled", LINE)])
+        style.configure("TCombobox", fieldbackground=PANEL_HI, background=PANEL_HI,
+                        foreground=TEXT, arrowcolor=ACCENT, bordercolor=LINE,
+                        padding=(8, 7))
+        style.map("TCombobox",
+                  fieldbackground=[("readonly", PANEL_HI), ("disabled", PANEL)],
+                  foreground=[("readonly", TEXT), ("disabled", MUTED)],
+                  bordercolor=[("focus", ACCENT)])
+
+        style.configure("Treeview", background=PANEL, fieldbackground=PANEL,
+                        foreground=TEXT, rowheight=32, borderwidth=0,
+                        font=("Segoe UI", 9))
+        style.configure("Treeview.Heading", background=PANEL_HI, foreground=MUTED,
+                        relief="flat", padding=(10, 8),
+                        font=("Segoe UI Semibold", 9))
+        style.map("Treeview",
+                  background=[("selected", "#343C42")],
+                  foreground=[("selected", TEXT)])
+        style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 0, 0, 0))
+        style.configure("TNotebook.Tab", background=PANEL_HI, foreground=MUTED,
+                        padding=(14, 9), borderwidth=0)
+        style.map("TNotebook.Tab",
+                  background=[("selected", PANEL), ("active", "#29323B")],
+                  foreground=[("selected", ACCENT), ("active", TEXT)])
+        style.configure("TSeparator", background=LINE)
+        style.configure("Horizontal.TProgressbar", troughcolor=PANEL_HI,
+                        background=ACCENT, bordercolor=PANEL_HI, lightcolor=ACCENT,
+                        darkcolor=ACCENT, thickness=7)
+        style.configure("Vertical.TScrollbar", background=PANEL_HI,
+                        troughcolor=BG, bordercolor=BG, arrowcolor=MUTED)
 
     def _card(self, parent: tk.Widget, title: str) -> ttk.Frame:
         frame = ttk.Frame(parent, style="Panel.TFrame", padding=14)
