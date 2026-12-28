@@ -30,7 +30,7 @@ class BuilderWorkbench(tk.Tk):
         super().__init__()
         self.title("Builder-UPT · Project Foundry")
         self.geometry("1360x860")
-        self.minsize(1040, 680)
+        self.minsize(960, 640)
         self.configure(bg=BG)
         self.project = None
         self.manifest = None
@@ -39,6 +39,7 @@ class BuilderWorkbench(tk.Tk):
         self.events: queue.Queue[tuple[str, str]] = queue.Queue()
         self._style()
         self._layout()
+        self.bind("<Configure>", self._adapt_panes, add="+")
         self._refresh_toolchains()
         self.after(100, self._poll)
         self.bind("<Control-o>", lambda _event: self.open_project())
@@ -53,14 +54,42 @@ class BuilderWorkbench(tk.Tk):
         style.configure("TLabel", background=PANEL, foreground=TEXT)
         style.configure("Muted.TLabel", background=PANEL, foreground=MUTED)
         style.configure("Accent.TButton", background=ACCENT, foreground="#101214", padding=(15, 10), borderwidth=0,
-                        font=("Segoe UI Semibold", 10))
-        style.map("Accent.TButton", background=[("active", "#FFE45C"), ("disabled", "#645A20")])
-        style.configure("Quiet.TButton", background=PANEL_HI, foreground=TEXT, padding=(12, 9), borderwidth=0)
-        style.map("Quiet.TButton", background=[("active", "#29323B")])
-        style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT, rowheight=29,
+                        focuscolor=ACCENT, focusthickness=2, font=("Segoe UI Semibold", 10))
+        style.map("Accent.TButton", background=[("disabled", PANEL_HI), ("pressed", "#D9B600"), ("active", "#FFE45C")],
+                  foreground=[("disabled", MUTED), ("!disabled", "#101214")])
+        style.configure("Quiet.TButton", background=PANEL_HI, foreground=TEXT, padding=(12, 9), borderwidth=0,
+                        focuscolor=ACCENT, focusthickness=2)
+        style.map("Quiet.TButton", background=[("disabled", PANEL), ("pressed", "#252D34"), ("active", "#29323B")],
+                  foreground=[("disabled", MUTED), ("!disabled", TEXT)])
+        style.configure("TEntry", fieldbackground=PANEL_HI, foreground=TEXT, insertcolor=ACCENT,
+                        bordercolor=LINE, focuscolor=ACCENT, focusthickness=2, padding=(10, 8))
+        style.map("TEntry", bordercolor=[("focus", ACCENT)], fieldbackground=[("disabled", PANEL)])
+        style.configure("TCombobox", fieldbackground=PANEL_HI, background=PANEL_HI, foreground=TEXT,
+                        arrowcolor=ACCENT, bordercolor=LINE, padding=(9, 7))
+        style.map("TCombobox", fieldbackground=[("readonly", PANEL_HI), ("disabled", PANEL)],
+                  foreground=[("readonly", TEXT), ("disabled", MUTED)])
+        style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT, rowheight=32,
                         borderwidth=0, font=("Segoe UI", 9))
-        style.configure("Treeview.Heading", background=PANEL_HI, foreground=MUTED, relief="flat", font=("Segoe UI Semibold", 9))
+        style.configure("Treeview.Heading", background=PANEL_HI, foreground=MUTED, relief="flat",
+                        padding=(9, 8), font=("Segoe UI Semibold", 9))
         style.map("Treeview", background=[("selected", "#343C42")], foreground=[("selected", TEXT)])
+        style.configure("TProgressbar", background=ACCENT, troughcolor=PANEL_HI, thickness=8)
+
+    def _adapt_panes(self, event: tk.Event | None = None) -> None:
+        """Rebalance side panes before the central build surface gets cramped."""
+        if event is not None and event.widget is not self:
+            return
+        width = max(self.winfo_width(), 0)
+        if width < 1080:
+            left_width, right_width = 220, 190
+        elif width < 1280:
+            left_width, right_width = 250, 220
+        else:
+            left_width, right_width = 290, 250
+        if self._left_pane.winfo_width() != left_width:
+            self._left_pane.configure(width=left_width)
+        if self._right_pane.winfo_width() != right_width:
+            self._right_pane.configure(width=right_width)
 
     def _card(self, parent: tk.Widget, title: str) -> ttk.Frame:
         frame = ttk.Frame(parent, style="Panel.TFrame", padding=14)
@@ -91,11 +120,13 @@ class BuilderWorkbench(tk.Tk):
         left = tk.Frame(columns, bg=BG, width=290)
         left.pack(side="left", fill="y")
         left.pack_propagate(False)
+        self._left_pane = left
         centre = tk.Frame(columns, bg=BG)
         centre.pack(side="left", fill="both", expand=True, padx=12)
         right = tk.Frame(columns, bg=BG, width=250)
         right.pack(side="left", fill="y")
         right.pack_propagate(False)
+        self._right_pane = right
 
         source = self._card(left, "01  /  SOURCE PACKAGE")
         source.pack(fill="x", pady=(0, 12))
