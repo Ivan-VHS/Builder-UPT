@@ -6,7 +6,7 @@
 
 ## 1. 🜏 ONTOLOGICAL CONTRACT
 
-Builder-UPT is a local build-orchestration instrument: it inspects a project, resolves a deterministic dependency plan, runs explicitly approved toolchain commands, and packages verified outputs with a file-level integrity manifest.
+Builder-UPT is a single local build-orchestration application: one native workbench and one CLI use the same discovery, planning, safety, execution, receipt and packaging modules. It inspects a project, resolves a deterministic dependency plan, runs explicitly approved toolchain commands, and packages verified outputs with a file-level integrity manifest.
 
 ## 2. ⚔️ SOVEREIGNTY DECLARATION
 
@@ -25,6 +25,9 @@ The orchestrator runs locally and uses toolchains installed by the user. It is n
 Current: native Python/Tk desktop shell, CLI, project inspection, deterministic dependency planner, guarded local executor, receipts, and ZIP packaging with SHA-256 manifest. Next: more adapters, stronger reproducibility and platform packaging tests. Ω: a portable build ledger from project discovery to verified package, with toolchain provenance and replayable receipts.
 
 ## 5. ⚙️ BOOTSTRAP CHAIN
+
+The canonical application entry point is `builder-upt` (or `python -m builder_upt`). With no command it opens the native workbench; commands such as `inspect`, `plan`, `build`, `package` and `doctor` use the same application core in CLI mode. The old `desktop/builder_upt.py` path remains as a small compatibility launcher.
+
 
 Python 3.11+ and Tk support are required. Install the package into a virtual environment; the selected project toolchain (CMake, Cargo, .NET, Go, Python, Node, Java or Make) is installed separately. No C89 compiler seed or zero-dependency native builder is claimed.
 
