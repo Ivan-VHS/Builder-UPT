@@ -274,5 +274,11 @@ class BuilderWorkbench(tk.Tk):
         self._append(f"\nPACKAGE CREATED  {result['path']}\nSHA-256  {result['sha256']}")
         messagebox.showinfo("Portable package created", f"{result['path']}\n\nSHA-256: {result['sha256']}", parent=self)
 
-if __name__ == "__main__":
+def main() -> int:
+    """Launch the installed Builder-UPT desktop workbench."""
     BuilderWorkbench().mainloop()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
