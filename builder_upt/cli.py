@@ -85,6 +85,8 @@ def _cmd_plan(args: argparse.Namespace) -> int:
 def _cmd_build(args: argparse.Namespace) -> int:
     root = Path(args.path).expanduser().resolve()
     data, plan = _load_plan(root, args.target)
+    if not args.yes:
+        raise BuilderError("Build not started. Use --yes after reviewing `builder-upt plan`.")
     # Placeholder interpolation is deliberately constrained to known output token.
     import dataclasses
     output = Path(args.output).expanduser().resolve() if args.output else None
@@ -97,8 +99,6 @@ def _cmd_build(args: argparse.Namespace) -> int:
         argv = tuple(part.replace("{output}", str(root_out)) for part in step.argv)
         steps.append(dataclasses.replace(step, argv=argv))
     plan = dataclasses.replace(plan, ordered_steps=tuple(steps))
-    if not args.yes:
-        raise BuilderError("Build not started. Use --yes after reviewing `builder-upt plan`.")
     receipt = run_plan(plan, root, output=root_out, confirm=True, log=print)
     print(json.dumps(receipt, indent=2, ensure_ascii=False))
     return 0

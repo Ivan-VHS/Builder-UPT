@@ -26,8 +26,8 @@ def clean_environment(base: dict[str, str] | None = None) -> dict[str, str]:
 def safe_output_root(cache_root: Path, project: Path, explicit: Path | None = None) -> Path:
     base = (explicit or (cache_root / "Builder-UPT" / "builds" / project.name)).expanduser().resolve()
     project_root = project.resolve()
-    if base == project_root or project_root in base.parents:
-        raise SafetyError("Build output must not be written inside the source tree")
+    if base == project_root or project_root in base.parents or base in project_root.parents:
+        raise SafetyError("Build output must not overlap the source tree")
     if base == Path(base.anchor):
         raise SafetyError("Refusing to use a filesystem root as build output")
     return base

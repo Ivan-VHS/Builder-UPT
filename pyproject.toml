@@ -14,6 +14,7 @@ dependencies = []
 
 [project.optional-dependencies]
 freeze = ["pyinstaller>=6.0"]
+test = ["pytest>=8.0"]
 
 [project.scripts]
 builder-upt = "builder_upt.cli:main"
