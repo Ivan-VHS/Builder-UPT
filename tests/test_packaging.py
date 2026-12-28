@@ -18,3 +18,56 @@ def test_portable_package_filters_secrets_and_hashes(tmp_path):
         assert "node_modules/junk.txt" not in names
         manifest=json.loads(archive.read("BUILDER-UPT-MANIFEST.json"))
         assert manifest["version"] == "1.2.3"
+
+def test_package_is_reproducible_when_source_mtimes_change(tmp_path):
+    import os
+    import time
+
+    source = tmp_path / "src"
+    source.mkdir()
+    artifact = source / "app.bin"
+    artifact.write_bytes(b"stable release payload")
+    first = tmp_path / "first.zip"
+    second = tmp_path / "second.zip"
+
+    create_portable_zip(source, first, product_name="demo", version="1.2.3",
+                        platform="linux", arch="x64")
+    os.utime(artifact, (time.time() + 120, time.time() + 120))
+    create_portable_zip(source, second, product_name="demo", version="1.2.3",
+                        platform="linux", arch="x64")
+
+    assert first.read_bytes() == second.read_bytes()
+
+
+def test_package_destination_cannot_be_inside_source_tree(tmp_path):
+    import pytest
+    from builder_upt.errors import PackageError
+
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "app.txt").write_text("hello", encoding="utf-8")
+    with pytest.raises(PackageError, match="outside the source tree"):
+        create_portable_zip(source, source / "release.zip")
+
+
+def test_source_date_epoch_is_recorded_deterministically(tmp_path, monkeypatch):
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "app.txt").write_text("hello", encoding="utf-8")
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "1704067200")
+    result = create_portable_zip(source, tmp_path / "epoch.zip")
+    assert result["manifest"]["source_date_epoch"] == 1704067200
+    assert result["manifest"]["created_at"] == "2024-01-01T00:00:00+00:00"
+    assert result["manifest"]["reproducible"] is True
+
+
+def test_invalid_source_date_epoch_is_rejected(tmp_path, monkeypatch):
+    import pytest
+    from builder_upt.errors import PackageError
+
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "app.txt").write_text("hello", encoding="utf-8")
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "not-an-epoch")
+    with pytest.raises(PackageError, match="SOURCE_DATE_EPOCH"):
+        create_portable_zip(source, tmp_path / "invalid.zip")
