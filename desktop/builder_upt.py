@@ -128,6 +128,8 @@ class BuilderWorkbench(tk.Tk):
         self.build_button.pack(fill="x")
         self.package_button = ttk.Button(source, text="CREATE PORTABLE ZIP", style="Quiet.TButton", command=self.package_project, state="disabled")
         self.package_button.pack(fill="x", pady=(7, 0))
+        self.initialize_button = ttk.Button(source, text="INITIALIZE PROJECT MANIFEST", style="Quiet.TButton", command=self.initialize_manifest, state="disabled")
+        self.initialize_button.pack(fill="x", pady=(7, 0))
         tk.Label(source, text="Source tree stays untouched. Build output is isolated in the user's cache directory.",
                  bg=PANEL, fg=MUTED, font=("Segoe UI", 8), wraplength=245, justify="left").pack(anchor="w", pady=(14, 0))
 
@@ -159,6 +161,7 @@ class BuilderWorkbench(tk.Tk):
         tk.Label(detail, text="PLAN ONLY until you explicitly confirm. No remote execution, no hidden shell, no source rewriting.",
                  bg=PANEL, fg=MUTED, font=("Segoe UI", 8), wraplength=205, justify="left").pack(anchor="w")
         ttk.Button(detail, text="REFRESH TOOLCHAINS", style="Quiet.TButton", command=self._refresh_toolchains).pack(fill="x", pady=(14, 0))
+        ttk.Button(detail, text="RUN FULL DIAGNOSTICS", style="Quiet.TButton", command=self.run_doctor).pack(fill="x", pady=(7, 0))
 
         about = self._card(right, "05  /  SUPPORTED INPUTS")
         about.pack(fill="x")
@@ -194,12 +197,52 @@ class BuilderWorkbench(tk.Tk):
         output = safe_output_root(default_cache_root(), self.project.root)
         self.output_text.configure(text=f"OUTPUT  /  {output}")
         self.package_button.configure(state="normal")
+        manifest_path = self.project.root / "builder-upt.json"
+        self.initialize_button.configure(state="disabled" if manifest_path.is_file() else "normal")
         self.build_button.configure(state="disabled")
         self.plan = None
         self._append(f"\nPROJECT  {self.project.root}\nDETECTED {self.project.kind}\nCACHE    {output}")
         self.status_var.set("PROJECT INSPECTED  /  VALIDATE PLAN TO CONTINUE")
         self.release_status.configure(text="INSPECTED", fg=ACCENT)
         self.target_var.set(f"Detected: {self.project.kind}")
+
+    def initialize_manifest(self) -> None:
+        if not self.project:
+            messagebox.showinfo("No project", "Open a project folder first.", parent=self)
+            return
+        destination = self.project.root / "builder-upt.json"
+        if destination.is_file():
+            self.initialize_button.configure(state="disabled")
+            messagebox.showinfo("Manifest exists", "This project already has builder-upt.json.", parent=self)
+            return
+        approved = messagebox.askyesno(
+            "Initialize project manifest",
+            f"Create a starter builder-upt.json in:\\n\\n{self.project.root}\\n\\nNo build commands will run.",
+            parent=self,
+        )
+        if not approved:
+            return
+        try:
+            from builder_upt.cli import create_manifest
+            created = create_manifest(self.project.root)
+        except BuilderError as error:
+            messagebox.showerror("Manifest creation failed", str(error), parent=self)
+            return
+        self.initialize_button.configure(state="disabled")
+        self._append(f"\\nMANIFEST CREATED  {created}\\nReview the generated target before building.")
+        self.status_var.set("MANIFEST CREATED  /  REVIEW BEFORE BUILD")
+        self.release_status.configure(text="MANIFEST CREATED", fg=ACCENT)
+        self.prepare_build()
+
+    def run_doctor(self) -> None:
+        try:
+            from builder_upt.doctor import diagnostics
+            report = diagnostics()
+        except Exception as error:
+            self._append(f"\\nDOCTOR FAILED  {error}")
+            messagebox.showerror("Diagnostics failed", str(error), parent=self)
+            return
+        self._append("\\nHOST + TOOLCHAIN DIAGNOSTICS\\n" + json.dumps(report, indent=2, ensure_ascii=False))
 
     def prepare_build(self) -> None:
         if not self.project:
