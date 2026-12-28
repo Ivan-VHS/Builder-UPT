@@ -18,11 +18,10 @@ jobs:
     name: Analyze Python
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
+      - name: Check out PR head
         uses: actions/checkout@v4
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
