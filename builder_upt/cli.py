@@ -129,22 +129,28 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
 
 def _cmd_runtime(args: argparse.Namespace) -> int:
     """Evaluate the bounded runtime policy from an explicit host snapshot."""
-    snapshot = RuntimeSnapshot(
-        cpu_percent=args.cpu_percent,
-        memory_percent=args.memory_percent,
-        io_wait_percent=args.io_wait_percent,
-        queue_depth=args.queue_depth,
-    )
-    cpu_count = args.cpu_count if args.cpu_count is not None else (os.cpu_count() or 1)
-    configured_limit = args.limit if args.limit is not None else cpu_count
+    try:
+        snapshot = RuntimeSnapshot(
+            cpu_percent=args.cpu_percent,
+            memory_percent=args.memory_percent,
+            io_wait_percent=args.io_wait_percent,
+            queue_depth=args.queue_depth,
+        )
+        cpu_count = args.cpu_count if args.cpu_count is not None else (os.cpu_count() or 1)
+        configured_limit = args.limit if args.limit is not None else cpu_count
+        workers = worker_budget(
+            snapshot, cpu_count=cpu_count, configured_limit=configured_limit
+        )
+        retry_example = retry_delay_ms(args.retry_attempt)
+    except (TypeError, ValueError) as exc:
+        raise BuilderError(f"Invalid runtime policy input: {exc}") from exc
+
     report = {
         "schema": "builder-upt.runtime-policy.v1",
         "telemetry_interval_ms": POLL_INTERVAL_MS,
         "heat_band": heat_band(snapshot),
-        "worker_budget": worker_budget(
-            snapshot, cpu_count=cpu_count, configured_limit=configured_limit
-        ),
-        "retry_backoff_example_ms": retry_delay_ms(args.retry_attempt),
+        "worker_budget": workers,
+        "retry_backoff_example_ms": retry_example,
         "snapshot": {
             "cpu_percent": snapshot.cpu_percent,
             "memory_percent": snapshot.memory_percent,
