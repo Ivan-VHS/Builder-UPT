@@ -38,6 +38,82 @@ def collect_files(source: Path, *, include_hidden: bool = False) -> list[Path]:
             files.append(path)
     return files
 
+def verify_portable_zip(archive_path: Path) -> dict[str, Any]:
+    """Verify exact archive membership and every declared file size/SHA-256."""
+    try:
+        with zipfile.ZipFile(archive_path, "r") as archive:
+            entries = archive.infolist()
+            names = [entry.filename for entry in entries]
+            if len(names) != len(set(names)):
+                raise PackageError("Package contains duplicate ZIP paths")
+            if any(not _safe_archive_path(name) for name in names):
+                raise PackageError("Package contains an unsafe archive path")
+            manifest_name = "BUILDER-UPT-MANIFEST.json"
+            if names.count(manifest_name) != 1:
+                raise PackageError("Package manifest is missing or duplicated")
+            try:
+                manifest = json.loads(archive.read(manifest_name).decode("utf-8"))
+            except (UnicodeError, json.JSONDecodeError) as exc:
+                raise PackageError("Package manifest is not valid UTF-8 JSON") from exc
+            if not isinstance(manifest, dict) or manifest.get("schema") != "builder-upt.package-manifest.v1":
+                raise PackageError("Unsupported or malformed package manifest")
+            declared = manifest.get("files")
+            if not isinstance(declared, list):
+                raise PackageError("Package manifest files must be an array")
+            expected: dict[str, dict[str, Any]] = {}
+            for item in declared:
+                if not isinstance(item, dict):
+                    raise PackageError("Package manifest contains a non-object file entry")
+                name = item.get("path")
+                size = item.get("size")
+                digest = item.get("sha256")
+                if not isinstance(name, str) or not _safe_archive_path(name) or name == manifest_name:
+                    raise PackageError("Package manifest contains an unsafe file path")
+                if name in expected:
+                    raise PackageError(f"Package manifest duplicates file path: {name}")
+                if type(size) is not int or size < 0:
+                    raise PackageError(f"Package manifest has an invalid size for {name}")
+                if (not isinstance(digest, str) or len(digest) != 64
+                        or any(ch not in "0123456789abcdef" for ch in digest)):
+                    raise PackageError(f"Package manifest has an invalid SHA-256 for {name}")
+                expected[name] = item
+            actual_names = set(names) - {manifest_name}
+            if actual_names != set(expected):
+                missing = sorted(set(expected) - actual_names)
+                extra = sorted(actual_names - set(expected))
+                raise PackageError(f"Package file inventory mismatch; missing={missing}, extra={extra}")
+            verified_bytes = 0
+            for name, item in expected.items():
+                digest = hashlib.sha256()
+                size = 0
+                with archive.open(name, "r") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        size += len(chunk)
+                        if size > item["size"]:
+                            raise PackageError(f"Package file exceeds declared size: {name}")
+                        digest.update(chunk)
+                if size != item["size"]:
+                    raise PackageError(f"Package file size mismatch: {name}")
+                if digest.hexdigest() != item["sha256"]:
+                    raise PackageError(f"Package SHA-256 mismatch: {name}")
+                verified_bytes += size
+            return {"valid": True, "files": len(expected), "bytes": verified_bytes,
+                    "manifest": manifest}
+    except (OSError, zipfile.BadZipFile, RuntimeError) as exc:
+        if isinstance(exc, PackageError):
+            raise
+        raise PackageError(f"Could not verify portable archive: {exc}") from exc
+
+
+def _safe_archive_path(value: str) -> bool:
+    from pathlib import PurePosixPath
+
+    if not value or "\\" in value:
+        return False
+    path = PurePosixPath(value)
+    return not path.is_absolute() and all(part not in {"", ".", ".."} for part in path.parts)
+
+
 def create_portable_zip(source: Path, destination: Path, *, product_name: str | None = None,
                         version: str = "0.0.0", platform: str = "unknown", arch: str = "unknown") -> dict[str, Any]:
     source = source.resolve(strict=True)
@@ -82,6 +158,7 @@ def create_portable_zip(source: Path, destination: Path, *, product_name: str | 
             manifest_info.external_attr = 0o100644 << 16
             archive.writestr(manifest_info, json.dumps(package_manifest, indent=2, ensure_ascii=False),
                              compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+        verify_portable_zip(temp)
         temp.replace(destination)
     except (OSError, zipfile.BadZipFile) as exc:
         temp.unlink(missing_ok=True)
