@@ -3,7 +3,7 @@ from __future__ import annotations
 import tkinter as tk
 from tkinter import ttk
 THEME_NAME = "Sovereign"
-TOKENS = {"canvas":"#08090B","surface":"#111417","raised":"#171B1F","elevated":"#20252A","border":"#343A40","text":"#F5F6F4","secondary":"#D5D9D8","muted":"#A4ACB0","disabled":"#747D82","accent":"#F4D34E","accent_hover":"#FFE27A","accent_ink":"#101113","success":"#85C99A","warning":"#E6B968","danger":"#E17D75","info":"#8DBBD2"}
+TOKENS = {"canvas":"#0B1017","surface":"#151F2B","raised":"#233143","elevated":"#2C3D52","border":"#3D5065","text":"#F3F7FB","secondary":"#D7E2EF","muted":"#A6B6C6","disabled":"#7B8B9D","accent":"#71A8F8","accent_hover":"#9BC3FA","accent_ink":"#101824","success":"#71D3A0","warning":"#F0C56D","danger":"#FF7D82","info":"#8CBDEB"}
 def sovereign_palette():
     """Return a copy of semantic palette tokens."""
     return dict(TOKENS)
@@ -17,7 +17,11 @@ def apply_sovereign_theme(root: tk.Misc, *, density: str = "comfortable") -> ttk
     root.configure(background=c["canvas"])
     style.configure(".",background=c["canvas"],foreground=c["text"],font=("Segoe UI",10),borderwidth=0)
     style.configure("TFrame",background=c["canvas"])
-    style.configure("Sovereign.Surface.TFrame",background=c["surface"])
+    style.configure("Sovereign.Surface.TFrame",background=c["surface"],relief="solid",borderwidth=1)
+    style.configure("Sovereign.Depth.TFrame",background=c["raised"],relief="solid",borderwidth=1)
+    style.configure("Sovereign.Floating.TFrame",background=c["elevated"],relief="ridge",borderwidth=1)
+    style.configure("Sovereign.Eyebrow.TLabel",background=c["surface"],foreground=c["info"],font=("Segoe UI",8,"bold"))
+    style.configure("Sovereign.Metric.TLabel",background=c["surface"],foreground=c["accent"],font=("Cascadia Mono",20,"bold"))
     style.configure("TLabel",background=c["canvas"],foreground=c["text"])
     style.configure("Sovereign.Muted.TLabel",background=c["surface"],foreground=c["muted"])
     style.configure("Sovereign.Title.TLabel",background=c["canvas"],foreground=c["text"],font=("Segoe UI Semibold",20))
