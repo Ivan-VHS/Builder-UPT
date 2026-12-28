@@ -1,6 +1,6 @@
 import json
 import zipfile
-from builder_upt.packaging import create_portable_zip, verify_portable_zip
+from builder_upt.packaging import create_portable_zip, verify_portable_zip, write_checksums, verify_checksums
 
 def test_portable_package_filters_secrets_and_hashes(tmp_path):
     source=tmp_path/"src"; source.mkdir()
@@ -118,3 +118,44 @@ def test_package_verifier_rejects_duplicate_and_unsafe_paths(tmp_path):
         changed.writestr("../escape", b"unsafe")
     with pytest.raises(PackageError, match="unsafe archive path"):
         verify_portable_zip(malformed)
+
+def test_checksum_manifest_verifies_exact_file_inventory_and_digests(tmp_path):
+    import pytest
+    from builder_upt.errors import PackageError
+
+    output = tmp_path / "dist"
+    output.mkdir()
+    (output / "app.zip").write_bytes(b"archive")
+    (output / "receipt.json").write_text('{"ok":true}', encoding="utf-8")
+    write_checksums(output)
+    assert verify_checksums(output) == {"valid": True, "files": 2}
+
+    (output / "receipt.json").write_text('{"ok":false}', encoding="utf-8")
+    with pytest.raises(PackageError, match="SHA-256 mismatch"):
+        verify_checksums(output)
+
+
+def test_checksum_manifest_detects_undeclared_artifacts(tmp_path):
+    import pytest
+    from builder_upt.errors import PackageError
+
+    output = tmp_path / "dist"
+    output.mkdir()
+    (output / "app.zip").write_bytes(b"archive")
+    write_checksums(output)
+    (output / "extra.bin").write_bytes(b"unexpected")
+    with pytest.raises(PackageError, match="inventory mismatch"):
+        verify_checksums(output)
+
+
+def test_checksum_manifest_rejects_path_traversal(tmp_path):
+    import pytest
+    from builder_upt.errors import PackageError
+
+    output = tmp_path / "dist"
+    output.mkdir()
+    (output / "app.zip").write_bytes(b"archive")
+    digest = "0" * 64
+    (output / "SHA256SUMS.txt").write_text(f"{digest}  ../outside.bin\\n", encoding="utf-8")
+    with pytest.raises(PackageError, match="invalid or duplicate"):
+        verify_checksums(output)
