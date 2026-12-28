@@ -106,12 +106,10 @@ def verify_portable_zip(archive_path: Path) -> dict[str, Any]:
 
 
 def _safe_archive_path(value: str) -> bool:
-    from pathlib import PurePosixPath
-
-    if not value or "\\" in value:
+    if (not value or value.startswith("/") or "\\" in value or ":" in value
+            or "\\x00" in value):
         return False
-    path = PurePosixPath(value)
-    return not path.is_absolute() and all(part not in {"", ".", ".."} for part in path.parts)
+    return all(part not in {"", ".", ".."} for part in value.split("/"))
 
 
 def create_portable_zip(source: Path, destination: Path, *, product_name: str | None = None,
@@ -165,6 +163,45 @@ def create_portable_zip(source: Path, destination: Path, *, product_name: str | 
         raise PackageError(f"Could not create portable archive: {exc}") from exc
     return {"path": str(destination), "size": destination.stat().st_size, "sha256": sha256_file(destination),
             "files": len(files), "manifest": package_manifest}
+
+def verify_checksums(directory: Path) -> dict[str, Any]:
+    """Verify the checksum manifest against the exact set of regular files."""
+    directory = directory.resolve(strict=True)
+    manifest_path = directory / "SHA256SUMS.txt"
+    if not manifest_path.is_file() or manifest_path.is_symlink():
+        raise PackageError("SHA256SUMS.txt is missing or is not a regular file")
+    try:
+        rows = manifest_path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        raise PackageError(f"Cannot read SHA256SUMS.txt: {exc}") from exc
+    expected: dict[str, str] = {}
+    for row in rows:
+        if len(row) < 67 or row[64:66] != "  ":
+            raise PackageError("SHA256SUMS.txt contains a malformed row")
+        digest, name = row[:64], row[66:]
+        if (any(ch not in "0123456789abcdef" for ch in digest)
+                or not _safe_archive_path(name) or name == manifest_path.name
+                or name in expected):
+            raise PackageError("SHA256SUMS.txt contains an invalid or duplicate entry")
+        expected[name] = digest
+    actual_files = {
+        path.relative_to(directory).as_posix()
+        for path in directory.rglob("*")
+        if path.is_file() and not path.is_symlink() and path != manifest_path
+    }
+    if actual_files != set(expected):
+        missing = sorted(set(expected) - actual_files)
+        extra = sorted(actual_files - set(expected))
+        raise PackageError(f"Checksum inventory mismatch; missing={missing}, extra={extra}")
+    for name, expected_digest in expected.items():
+        candidate = directory / Path(*name.split("/"))
+        if candidate.is_symlink() or not candidate.is_file():
+            raise PackageError(f"Checksum entry is not a regular file: {name}")
+        actual_digest = sha256_file(candidate)
+        if actual_digest != expected_digest:
+            raise PackageError(f"SHA-256 mismatch for {name}")
+    return {"valid": True, "files": len(expected)}
+
 
 def write_checksums(directory: Path) -> Path:
     rows = []
