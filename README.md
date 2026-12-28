@@ -1,5 +1,7 @@
 # Builder-UPT 1.0.0
 
+<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)</p>
+
 **A local project foundry: inspect → plan → build → verify → package.**
 
 Builder-UPT orchestrates installed compiler/build systems and creates portable project archives. It provides a native desktop workbench and a CLI, a deterministic dependency-aware build planner, a manifest contract, local build execution with explicit confirmation, structured receipts, declared-output verification and SHA-256 packaging manifests.
