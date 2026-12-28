@@ -1,5 +1,7 @@
 """Builder-UPT native desktop workbench. Built with Python's Tk toolkit."""
 from __future__ import annotations
+import contextlib
+import io
 import json
 import queue
 import sys
@@ -9,6 +11,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from builder_upt.detect import detect_project, inventory
+from builder_upt.cli import main as cli_main
 from builder_upt.errors import BuilderError
 from builder_upt.executor import run_plan
 from builder_upt.manifest import load_manifest
@@ -48,10 +51,14 @@ class BuilderWorkbench(tk.Tk):
         self.events: queue.Queue[tuple[str, str]] = queue.Queue()
         self._style()
         self._layout()
+        self._create_menu()
         self._refresh_toolchains()
         self.after(100, self._poll)
         self.bind("<Control-o>", lambda _event: self.open_project())
         self.bind("<Control-r>", lambda _event: self.prepare_build())
+        self.bind("<Control-Shift-i>", lambda _event: self.inspect_project())
+        self.bind("<Control-Shift-m>", lambda _event: self.initialize_manifest())
+        self.bind("<Control-Shift-d>", lambda _event: self.run_doctor())
 
     def _style(self) -> None:
         if apply_sovereign_theme is not None:
@@ -95,7 +102,28 @@ class BuilderWorkbench(tk.Tk):
         self.status_var = tk.StringVar(value="STANDBY  /  NO PROJECT")
         status = tk.Label(shell, textvariable=self.status_var, bg="#11161A", fg=ACCENT, anchor="w", padx=12, pady=8,
                           font=("Consolas", 9))
-        status.pack(fill="x", pady=(0, 13))
+        status.pack(fill="x", pady=(0, 9))
+
+        # One visible function rail exposes every supported Builder-UPT operation.
+        module_rail = tk.Frame(shell, bg=BG)
+        module_rail.pack(fill="x", pady=(0, 12))
+        module_actions = (
+            ("OPEN", self.open_project),
+            ("INSPECT", self.inspect_project),
+            ("INIT MANIFEST", self.initialize_manifest),
+            ("PLAN", self.prepare_build),
+            ("BUILD", self.start_build),
+            ("PACKAGE", self.package_project),
+            ("DOCTOR", self.run_doctor),
+            ("TOOLCHAINS", self._refresh_toolchains),
+        )
+        for label, callback in module_actions:
+            ttk.Button(
+                module_rail,
+                text=label,
+                style="Accent.TButton" if label == "OPEN" else "Quiet.TButton",
+                command=callback,
+            ).pack(side="left", padx=(0, 6))
 
         columns = tk.Frame(shell, bg=BG)
         columns.pack(fill="both", expand=True)
@@ -164,6 +192,86 @@ class BuilderWorkbench(tk.Tk):
         about.pack(fill="x")
         tk.Label(about, text="CMake · Cargo · .NET · Go\nPython · Node · Java · Make\n\nNative desktop / CLI\nPortable ZIP + SHA-256", bg=PANEL,
                  fg=MUTED, font=("Segoe UI", 9), justify="left").pack(anchor="w")
+
+    def _create_menu(self) -> None:
+        """Expose the application's complete command surface from one menu bar."""
+        menu = tk.Menu(self, tearoff=False, bg=PANEL, fg=TEXT,
+                       activebackground=PANEL_HI, activeforeground=ACCENT)
+        project_menu = tk.Menu(menu, tearoff=False, bg=PANEL, fg=TEXT,
+                                activebackground=PANEL_HI, activeforeground=ACCENT)
+        project_menu.add_command(label="Open project…", accelerator="Ctrl+O", command=self.open_project)
+        project_menu.add_command(label="Inspect selected project", command=self.inspect_project)
+        project_menu.add_command(label="Create project manifest", command=self.initialize_manifest)
+        menu.add_cascade(label="Project", menu=project_menu)
+
+        build_menu = tk.Menu(menu, tearoff=False, bg=PANEL, fg=TEXT,
+                             activebackground=PANEL_HI, activeforeground=ACCENT)
+        build_menu.add_command(label="Validate build plan", accelerator="Ctrl+R", command=self.prepare_build)
+        build_menu.add_command(label="Run approved build…", command=self.start_build)
+        build_menu.add_command(label="Create portable package…", command=self.package_project)
+        menu.add_cascade(label="Build", menu=build_menu)
+
+        tools_menu = tk.Menu(menu, tearoff=False, bg=PANEL, fg=TEXT,
+                             activebackground=PANEL_HI, activeforeground=ACCENT)
+        tools_menu.add_command(label="Toolchain inventory", command=self._refresh_toolchains)
+        tools_menu.add_command(label="Run host diagnostics", command=self.run_doctor)
+        menu.add_cascade(label="Tools", menu=tools_menu)
+        self.configure(menu=menu)
+
+    def _run_cli_action(self, arguments: list[str], heading: str) -> int:
+        """Run a canonical read-only/init CLI action and capture its report in the GUI."""
+        output = io.StringIO()
+        error_output = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(error_output):
+                result = cli_main(arguments)
+            code = int(result or 0)
+        except SystemExit as exc:
+            code = int(exc.code) if isinstance(exc.code, int) else 1
+        except Exception as exc:
+            code = 1
+            error_output.write(f"{type(exc).__name__}: {exc}\n")
+
+        rendered = output.getvalue().strip()
+        errors = error_output.getvalue().strip()
+        self._append(f"\n{heading}  /  {'PASS' if code == 0 else 'FAILED'}")
+        if rendered:
+            self._append(rendered)
+        if errors:
+            self._append(errors)
+        self.status_var.set(f"{heading.upper()}  /  {'COMPLETE' if code == 0 else 'NEEDS ATTENTION'}")
+        return code
+
+    def inspect_project(self) -> None:
+        if not self.project:
+            messagebox.showinfo("No project", "Open a project folder first.", parent=self)
+            return
+        self._run_cli_action(["inspect", str(self.project.root)], "PROJECT INSPECTION")
+
+    def initialize_manifest(self) -> None:
+        if not self.project:
+            messagebox.showinfo("No project", "Open a project folder first.", parent=self)
+            return
+        destination = self.project.root / "builder-upt.json"
+        if destination.exists():
+            messagebox.showinfo(
+                "Manifest already exists",
+                "builder-upt.json is already present. Inspect or edit it explicitly; the application will not replace it.",
+                parent=self,
+            )
+            return
+        if not messagebox.askyesno(
+            "Create project manifest",
+            f"Create a starter builder-upt.json for:\n{self.project.root}\n\nNo build command will run.",
+            parent=self,
+        ):
+            return
+        if self._run_cli_action(["init", str(self.project.root)], "MANIFEST INITIALIZATION") == 0:
+            self._append("Review every declared command before approving a build.")
+            self.inspect_project()
+
+    def run_doctor(self) -> None:
+        self._run_cli_action(["doctor"], "HOST DIAGNOSTICS")
 
     def _append(self, value: str) -> None:
         self.log.configure(state="normal")
