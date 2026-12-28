@@ -39,8 +39,15 @@ class BuilderWorkbench(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title("Builder-UPT · Project Foundry")
-        self.geometry("1360x860")
-        self.minsize(1040, 680)
+        screen_width = self.winfo_screenwidth()
+        screen_height = self.winfo_screenheight()
+        target_width = min(1600, int(screen_width * 0.94), int(screen_height * 0.90 * 16 / 9))
+        target_width = max(920, target_width)
+        target_height = round(target_width * 9 / 16)
+        left = max(0, (screen_width - target_width) // 2)
+        top = max(0, (screen_height - target_height) // 2)
+        self.geometry(f"{target_width}x{target_height}+{left}+{top}")
+        self.minsize(min(920, target_width), round(min(920, target_width) * 9 / 16))
         self.configure(bg=BG)
         self.project = None
         self.manifest = None
