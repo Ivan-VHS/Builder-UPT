@@ -16,6 +16,7 @@ from .manifest import load_manifest
 from .models import BuildStep
 from .packaging import create_portable_zip, write_checksums
 from .planner import build_plan
+from .runtime_governor import RuntimeSnapshot, heat_band, worker_budget, retry_delay_ms, POLL_INTERVAL_MS
 
 
 def _steps(raw: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -126,6 +127,35 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     print(json.dumps(diagnostics(), indent=2, ensure_ascii=False))
     return 0
 
+def _cmd_runtime(args: argparse.Namespace) -> int:
+    """Evaluate the bounded runtime policy from an explicit host snapshot."""
+    snapshot = RuntimeSnapshot(
+        cpu_percent=args.cpu_percent,
+        memory_percent=args.memory_percent,
+        io_wait_percent=args.io_wait_percent,
+        queue_depth=args.queue_depth,
+    )
+    cpu_count = args.cpu_count if args.cpu_count is not None else (os.cpu_count() or 1)
+    configured_limit = args.limit if args.limit is not None else cpu_count
+    report = {
+        "schema": "builder-upt.runtime-policy.v1",
+        "telemetry_interval_ms": POLL_INTERVAL_MS,
+        "heat_band": heat_band(snapshot),
+        "worker_budget": worker_budget(
+            snapshot, cpu_count=cpu_count, configured_limit=configured_limit
+        ),
+        "retry_backoff_example_ms": retry_delay_ms(args.retry_attempt),
+        "snapshot": {
+            "cpu_percent": snapshot.cpu_percent,
+            "memory_percent": snapshot.memory_percent,
+            "io_wait_percent": snapshot.io_wait_percent,
+            "queue_depth": snapshot.queue_depth,
+        },
+        "execution_started": False,
+    }
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="builder-upt", description="Local project builder and release packager")
     parser.add_argument("--version", action="version", version=f"Builder-UPT {__version__}")
@@ -157,6 +187,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_cmd_package)
     p = sub.add_parser("doctor", help="Report host and installed toolchains")
     p.set_defaults(func=_cmd_doctor)
+    p = sub.add_parser("runtime", help="Evaluate runtime load policy from an explicit host snapshot")
+    p.add_argument("--cpu-percent", type=float, default=0.0)
+    p.add_argument("--memory-percent", type=float, default=0.0)
+    p.add_argument("--io-wait-percent", type=float, default=0.0)
+    p.add_argument("--queue-depth", type=int, default=0)
+    p.add_argument("--cpu-count", type=int)
+    p.add_argument("--limit", type=int)
+    p.add_argument("--retry-attempt", type=int, default=1)
+    p.set_defaults(func=_cmd_runtime)
     return parser
 
 def main() -> None:
