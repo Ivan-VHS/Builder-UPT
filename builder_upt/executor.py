@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -14,6 +15,62 @@ from .safety import clean_environment, safe_output_root, validate_command, valid
 from .locking import exclusive_file_lock
 
 LogCallback = Callable[[str], None]
+
+
+def _terminate_process_tree(process: subprocess.Popen[str]) -> None:
+    """Terminate the isolated build process group, escalating if it ignores TERM."""
+    if process.poll() is not None:
+        return
+    if os.name == "nt":
+        system_root = Path(os.environ.get("WINDIR", os.environ.get("SystemRoot", r"C:\\Windows")))
+        taskkill = system_root / "System32" / "taskkill.exe"
+        if taskkill.is_file():
+            try:
+                subprocess.run(
+                    [str(taskkill), "/PID", str(process.pid), "/T", "/F"],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, timeout=10, check=False,
+                    shell=False,
+                )
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        if process.poll() is None:
+            process.kill()
+        return
+
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    except OSError:
+        process.terminate()
+    try:
+        process.communicate(timeout=2)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, OSError):
+            process.kill()
+
+
+def _run_step(argv: tuple[str, ...], project: Path, env: dict[str, str],
+              timeout_seconds: int) -> subprocess.CompletedProcess[str]:
+    creationflags = subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+    process = subprocess.Popen(
+        list(argv), cwd=project, env=env,
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+        errors="replace", shell=False,
+        creationflags=creationflags,
+        start_new_session=(os.name != "nt"),
+    )
+    try:
+        output_text, _ = process.communicate(timeout=timeout_seconds)
+    except subprocess.TimeoutExpired as exc:
+        _terminate_process_tree(process)
+        output_text, _ = process.communicate()
+        raise subprocess.TimeoutExpired(argv, timeout_seconds, output=output_text) from exc
+    return subprocess.CompletedProcess(argv, process.returncode, output_text, None)
 
 def default_cache_root() -> Path:
     if os.name == "nt":
@@ -42,12 +99,7 @@ def _run_plan_locked(plan: BuildPlan, project: Path, output_root: Path, *,
             log(line)
         begin = time.monotonic()
         try:
-            completed = subprocess.run(
-                list(step.argv), cwd=project, env=build_env,
-                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", errors="replace",
-                timeout=step.timeout_seconds, check=False,
-            )
+            completed = _run_step(step.argv, project, build_env, step.timeout_seconds)
         except subprocess.TimeoutExpired as exc:
             output_text = exc.stdout or ""
             if isinstance(output_text, bytes):
