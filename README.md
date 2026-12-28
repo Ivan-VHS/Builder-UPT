@@ -30,6 +30,9 @@ Python 3.11+ and Tk support are required. Install the package into a virtual env
 
 ~~~sh
 python -m pip install .
+builder-upt                         # opens the main desktop workbench
+builder-upt-gui                     # explicit GUI launcher
+python -m builder_upt               # module launcher
 builder-upt inspect ./path/to/project
 builder-upt init ./path/to/project
 builder-upt plan ./path/to/project
@@ -38,6 +41,8 @@ builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --
 builder-upt doctor
 python -m pytest
 ~~~
+
+See [UNIFIED-APPLICATION.md](docs/UNIFIED-APPLICATION.md) for the one-app module map and launcher contract.
 
 ## 6. 🛡️ THREAT MODEL MATRIX
 
