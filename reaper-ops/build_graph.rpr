@@ -36,6 +36,17 @@ export craft resolve_order(steps) {
     when size(duplicates) > 0 {
         yield ["error", "BUILDER-E001 duplicate step identifiers", duplicates]
     }
+    vary missing_dependencies := []
+    each step in steps {
+        each dependency in step[1] {
+            when find_step(steps, dependency) == nothing {
+                change missing_dependencies := push(missing_dependencies, [step[0], dependency])
+            }
+        }
+    }
+    when size(missing_dependencies) > 0 {
+        yield ["error", "BUILDER-E006 unresolved build dependencies", missing_dependencies]
+    }
 
     vary remaining := identifiers
     vary ordered := []
