@@ -159,15 +159,31 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_cmd_doctor)
     return parser
 
-def main() -> None:
-    parser = build_parser()
-    args = parser.parse_args()
+def _launch_desktop() -> int:
+    """Start the canonical Tk workbench without changing the CLI contract."""
     try:
-        code = args.func(args)
+        from desktop.builder_upt import main as desktop_main
+    except ImportError as exc:
+        print(f"Builder-UPT desktop UI is unavailable: {exc}", file=sys.stderr)
+        return 2
+    return int(desktop_main())
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if not arguments or arguments[0] in {"ui", "gui"}:
+        if len(arguments) > 1:
+            build_parser().error("the UI launcher does not accept CLI subcommand arguments")
+        return _launch_desktop()
+
+    parser = build_parser()
+    args = parser.parse_args(arguments)
+    try:
+        return int(args.func(args))
     except BuilderError as exc:
         print(json.dumps({"error": exc.as_dict()}, ensure_ascii=False), file=sys.stderr)
-        code = 2
-    raise SystemExit(code)
+        return 2
+
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
