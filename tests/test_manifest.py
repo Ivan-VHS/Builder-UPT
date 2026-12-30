@@ -1,5 +1,6 @@
 import copy
 import json
+import re
 import tomllib
 from pathlib import Path
 
@@ -300,3 +301,30 @@ def test_manifest_rejects_windows_reserved_and_noncanonical_names(artifact):
     value["targets"][0]["steps"][0]["expected_artifacts"] = [artifact]
     with pytest.raises(ManifestError, match="Windows-reserved|non-canonical"):
         validate_manifest(value)
+
+
+
+def test_json_schema_artifact_pattern_matches_windows_and_path_runtime_rules():
+    root = Path(__file__).resolve().parents[1]
+    schema = json.loads(
+        (root / "schemas" / "builder-upt.project.v1.schema.json").read_text(encoding="utf-8")
+    )
+    pattern = re.compile(
+        schema["properties"]["targets"]["items"]["properties"]["steps"]["items"]
+        ["properties"]["expected_artifacts"]["items"]["pattern"]
+    )
+    for invalid in (
+        "../outside.bin",
+        "folder/./file.bin",
+        "folder/../file.bin",
+        "CON.txt",
+        "folder/NUL",
+        "COM1.log",
+        "LPT9.data",
+        "trailing.",
+        "trailing ",
+        "folder\\\\escape.bin",
+        "C:/absolute.bin",
+    ):
+        assert pattern.match(invalid) is None, invalid
+    assert pattern.match("release/application.bin")
