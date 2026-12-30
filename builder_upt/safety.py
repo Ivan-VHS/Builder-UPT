@@ -65,15 +65,16 @@ def clean_environment(
     variables are never part of the default allowlist.
     """
     source = dict(os.environ if base is None else base)
-    allowed = SAFE_ENV_KEYS | frozenset(extra_allowlist)
+    allowed = {key.upper() for key in SAFE_ENV_KEYS | frozenset(extra_allowlist)}
+    prefixes = tuple(prefix.upper() for prefix in SAFE_ENV_PREFIXES)
     env = {
         key: value
         for key, value in source.items()
-        if key in allowed or any(key.startswith(prefix) for prefix in SAFE_ENV_PREFIXES)
+        if key.upper() in allowed or any(key.upper().startswith(prefix) for prefix in prefixes)
     }
-    if "PATH" not in env:
+    if not any(key.upper() == "PATH" for key in env):
         env["PATH"] = os.defpath
-    if os.name == "nt" and "SYSTEMROOT" not in env:
+    if os.name == "nt" and not any(key.upper() == "SYSTEMROOT" for key in env):
         raise SafetyError("SYSTEMROOT is required to launch Windows build tools")
 
     env["PYTHONNOUSERSITE"] = "1"
