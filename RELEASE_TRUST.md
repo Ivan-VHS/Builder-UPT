@@ -7,35 +7,35 @@ Builder-UPT is the shared release-trust implementation for the Ivan-VHS reposito
 When a GitHub Release is published (or selected manually), the reusable workflow:
 
 1. Downloads the release assets from the calling repository.
-2. Detects loose Windows PE release assets: \`.exe\`, \`.dll\`, \`.msi\`, \`.msix\`, and \`.sys\`.
+2. Detects loose Windows PE release assets: `.exe`, `.dll`, `.msi`, `.msix`, and `.sys`.
 3. When Azure Artifact Signing is configured, signs those files with Authenticode using GitHub OIDC and a timestamp, then verifies every signature with PowerShell.
-4. Creates \`RELEASE-TRUST.json\` and \`SHA256SUMS.txt\`.
+4. Creates `RELEASE-TRUST.json` and `SHA256SUMS.txt`.
 5. Creates a GitHub artifact attestation for the release-verification statement and asset set.
 6. Replaces the corresponding release assets with the signed binaries and evidence files.
 
-The reusable workflow is at \`.github/workflows/reusable-release-trust.yml\`. Other portfolio repositories call it from their own \`.github/workflows/release-trust.yml\`.
+The reusable workflow is at `.github/workflows/reusable-release-trust.yml`. Other portfolio repositories call it from their own `.github/workflows/release-trust.yml`.
 
 ## Required one-time configuration per repository
 
-Create a GitHub Actions environment named \`release-signing\` in each repository that distributes Windows binaries.
+Create a GitHub Actions environment named `release-signing` in each repository that distributes Windows binaries.
 
 Add these **environment secrets**:
 
-- \`AZURE_CLIENT_ID\`
-- \`AZURE_TENANT_ID\`
-- \`AZURE_SUBSCRIPTION_ID\`
+- `AZURE_CLIENT_ID`
+- `AZURE_TENANT_ID`
+- `AZURE_SUBSCRIPTION_ID`
 
 Add these **environment variables**:
 
-- \`ARTIFACT_SIGNING_ENDPOINT\` — regional endpoint of the Azure Artifact Signing account.
-- \`ARTIFACT_SIGNING_ACCOUNT\` — signing account name.
-- \`ARTIFACT_SIGNING_PROFILE\` — certificate profile name.
+- `ARTIFACT_SIGNING_ENDPOINT` — regional endpoint of the Azure Artifact Signing account.
+- `ARTIFACT_SIGNING_ACCOUNT` — signing account name.
+- `ARTIFACT_SIGNING_PROFILE` — certificate profile name.
 
 Configure an Entra ID federated credential for GitHub Actions:
 
-- Issuer: \`https://token.actions.githubusercontent.com\`
-- Subject: \`repo:Ivan-VHS/REPOSITORY:environment:release-signing\` (replace \`REPOSITORY\` with the exact repository name)
-- Audience: \`api://AzureADTokenExchange\`
+- Issuer: `https://token.actions.githubusercontent.com`
+- Subject: `repo:Ivan-VHS/REPOSITORY:environment:release-signing` (replace `REPOSITORY` with the exact repository name)
+- Audience: `api://AzureADTokenExchange`
 
 Grant the federated identity the **Artifact Signing Certificate Profile Signer** role for the intended certificate profile. Complete Microsoft's publisher identity validation and Artifact Signing resource setup before expecting signatures.
 
@@ -64,15 +64,15 @@ Other antivirus vendors have their own false-positive submission processes. Subm
 
 On Windows PowerShell:
 
-\`\`\`powershell
-Get-AuthenticodeSignature .\\YourApp.exe | Format-List Status, StatusMessage, SignerCertificate
-Get-FileHash .\\YourApp.exe -Algorithm SHA256
-\`\`\`
+```powershell
+Get-AuthenticodeSignature .\YourApp.exe | Format-List Status, StatusMessage, SignerCertificate
+Get-FileHash .\YourApp.exe -Algorithm SHA256
+```
 
 With GitHub CLI:
 
-\`\`\`powershell
-gh attestation verify .\\YourApp.exe -R Ivan-VHS/REPOSITORY
-\`\`\`
+```powershell
+gh attestation verify .\YourApp.exe -R Ivan-VHS/REPOSITORY
+```
 
-Replace \`REPOSITORY\` and the filename with the project and exact release asset. GitHub CLI attestation verification is only available after the release attestation has been created.
+Replace `REPOSITORY` and the filename with the project and exact release asset. GitHub CLI attestation verification is only available after the release attestation has been created.
