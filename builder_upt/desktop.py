@@ -209,6 +209,10 @@ class BuilderWorkbench(tk.Tk):
         build_menu.add_command(label="Validate build plan", accelerator="Ctrl+R", command=self.prepare_build)
         build_menu.add_command(label="Run approved build…", command=self.start_build)
         build_menu.add_command(label="Create portable package…", command=self.package_project)
+        build_menu.add_separator()
+        build_menu.add_command(label="Verify build receipt…", command=self.verify_receipt)
+        build_menu.add_command(label="Verify portable ZIP…", command=self.verify_package)
+        build_menu.add_command(label="Verify checksum tree…", command=self.verify_checksums)
         menu.add_cascade(label="Build", menu=build_menu)
 
         tools_menu = tk.Menu(menu, tearoff=False, bg=PANEL, fg=TEXT,
@@ -365,33 +369,151 @@ class BuilderWorkbench(tk.Tk):
                     self.status_var.set("BUILD SUCCEEDED  /  RECEIPT WRITTEN")
                     self.release_status.configure(text="BUILD PASSED", fg=GREEN)
                     self.build_button.configure(state="normal")
+                    self.package_button.configure(state="normal" if self.project else "disabled")
                     self._append(value)
+                elif kind == "verified":
+                    self.busy = False
+                    self.status_var.set("VERIFICATION PASSED  /  EVIDENCE MATCHES")
+                    self.release_status.configure(text="VERIFIED", fg=GREEN)
+                    self.build_button.configure(state="normal" if self.plan else "disabled")
+                    self.package_button.configure(state="normal" if self.project else "disabled")
+                    self._append(value)
+                elif kind == "verify_error":
+                    self.busy = False
+                    self.status_var.set("VERIFICATION FAILED  /  EVIDENCE REJECTED")
+                    self.release_status.configure(text="VERIFY FAILED", fg=RED)
+                    self.build_button.configure(state="normal" if self.plan else "disabled")
+                    self.package_button.configure(state="normal" if self.project else "disabled")
+                    self._append("VERIFICATION ERROR  " + value)
+                elif kind == "package_done":
+                    self.busy = False
+                    self.status_var.set("PACKAGE VERIFIED  /  CHECKSUMS WRITTEN")
+                    self.release_status.configure(text="PACKAGE READY", fg=GREEN)
+                    self.build_button.configure(state="normal" if self.plan else "disabled")
+                    self.package_button.configure(state="normal" if self.project else "disabled")
+                    self._append(value)
+                    try:
+                        report = json.loads(value)
+                        messagebox.showinfo(
+                            "Portable package created",
+                            f"{report['path']}\n\nSHA-256: {report['sha256']}\n\nChecksums: {report['checksums_path']}",
+                            parent=self,
+                        )
+                    except (KeyError, json.JSONDecodeError):
+                        pass
+                elif kind == "package_error":
+                    self.busy = False
+                    self.status_var.set("PACKAGING FAILED  /  SEE EXECUTION CONSOLE")
+                    self.release_status.configure(text="PACKAGE FAILED", fg=RED)
+                    self.build_button.configure(state="normal" if self.plan else "disabled")
+                    self.package_button.configure(state="normal" if self.project else "disabled")
+                    self._append("PACKAGING ERROR  " + value)
                 else:
                     self.busy = False
                     self.status_var.set("BUILD FAILED  /  SEE EXECUTION CONSOLE")
                     self.release_status.configure(text="BUILD FAILED", fg=RED)
                     self.build_button.configure(state="normal")
+                    self.package_button.configure(state="normal" if self.project else "disabled")
                     self._append("ERROR  " + value)
         except queue.Empty:
             pass
         self.after(100, self._poll)
 
     def package_project(self) -> None:
-        if not self.project:
+        if self.busy or not self.project:
             return
-        destination = filedialog.asksaveasfilename(parent=self, title="Create portable ZIP",
-            initialfile=f"{self.project.name}-portable.zip", defaultextension=".zip",
-            filetypes=[("ZIP archive", "*.zip")])
+        destination = filedialog.asksaveasfilename(
+            parent=self,
+            title="Create portable ZIP",
+            initialfile=f"{self.project.name}-portable.zip",
+            defaultextension=".zip",
+            filetypes=[("ZIP archive", "*.zip")],
+        )
         if not destination:
             return
-        try:
-            from builder_upt.packaging import create_portable_zip
-            result = create_portable_zip(self.project.root, Path(destination))
-        except BuilderError as error:
-            messagebox.showerror("Packaging failed", str(error), parent=self)
+        reproducible = messagebox.askyesno(
+            "Reproducible package",
+            "Normalize ZIP timestamps so identical file bytes and metadata produce the same archive hash?",
+            parent=self,
+        )
+        source = self.project.root
+        target = Path(destination)
+        self.busy = True
+        self.build_button.configure(state="disabled")
+        self.package_button.configure(state="disabled")
+        self.status_var.set("PACKAGING  /  VERIFYING ARCHIVE")
+        self.release_status.configure(text="PACKAGING", fg=ACCENT)
+
+        def worker() -> None:
+            try:
+                from builder_upt.packaging import create_portable_zip, write_checksums
+
+                result = create_portable_zip(
+                    source,
+                    target,
+                    product_name=source.name,
+                    reproducible=reproducible,
+                )
+                checksum_path = write_checksums(target.parent)
+                result["checksums_path"] = str(checksum_path)
+                self.events.put(("package_done", json.dumps(result, indent=2, ensure_ascii=False)))
+            except Exception as error:
+                self.events.put(("package_error", f"{type(error).__name__}: {error}"))
+
+        threading.Thread(target=worker, name="builder-upt-package", daemon=True).start()
+
+    def _start_verification(self, kind: str, path: Path, heading: str) -> None:
+        if self.busy:
             return
-        self._append(f"\nPACKAGE CREATED  {result['path']}\nSHA-256  {result['sha256']}")
-        messagebox.showinfo("Portable package created", f"{result['path']}\n\nSHA-256: {result['sha256']}", parent=self)
+        self.busy = True
+        self.build_button.configure(state="disabled")
+        self.package_button.configure(state="disabled")
+        self.status_var.set(f"{heading.upper()}  /  VERIFYING")
+        self.release_status.configure(text="VERIFYING", fg=ACCENT)
+
+        def worker() -> None:
+            try:
+                if kind == "receipt":
+                    from builder_upt.receipts import verify_build_receipt
+                    report = verify_build_receipt(path)
+                elif kind == "package":
+                    from builder_upt.packaging import verify_portable_zip
+                    report = verify_portable_zip(path)
+                else:
+                    from builder_upt.packaging import verify_checksums
+                    report = verify_checksums(path)
+                self.events.put(("verified", f"{heading}  /  PASS\n" + json.dumps(report, indent=2, ensure_ascii=False)))
+            except Exception as error:
+                self.events.put(("verify_error", f"{heading}  /  FAILED\n{type(error).__name__}: {error}"))
+
+        threading.Thread(target=worker, name="builder-upt-verify", daemon=True).start()
+
+    def verify_receipt(self) -> None:
+        path = filedialog.askopenfilename(
+            parent=self,
+            title="Select Builder-UPT build receipt",
+            filetypes=[("Build receipt", "builder-upt-receipt.json"), ("JSON file", "*.json")],
+        )
+        if path:
+            self._start_verification("receipt", Path(path), "BUILD RECEIPT")
+
+    def verify_package(self) -> None:
+        path = filedialog.askopenfilename(
+            parent=self,
+            title="Select portable ZIP package",
+            filetypes=[("ZIP archive", "*.zip")],
+        )
+        if path:
+            self._start_verification("package", Path(path), "PORTABLE ZIP")
+
+    def verify_checksums(self) -> None:
+        path = filedialog.askdirectory(
+            parent=self,
+            title="Select directory containing SHA256SUMS.txt",
+        )
+        if path:
+            self._start_verification("checksums", Path(path), "CHECKSUM TREE")
+
 
 def main() -> int:
     """Launch the packaged Builder-UPT desktop workbench."""
