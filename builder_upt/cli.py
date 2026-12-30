@@ -121,6 +121,9 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
             memory_percent=args.memory_percent,
             io_wait_percent=args.io_wait_percent,
             queue_depth=args.queue_depth,
+            gpu_utilization_percent=args.gpu_percent,
+            gpu_memory_percent=args.gpu_memory_percent,
+            gpu_vendor=args.gpu_vendor,
         )
         cpu_count = args.cpu_count if args.cpu_count is not None else (os.cpu_count() or 1)
         configured_limit = args.limit if args.limit is not None else cpu_count
@@ -142,6 +145,9 @@ def _cmd_runtime(args: argparse.Namespace) -> int:
             "memory_percent": snapshot.memory_percent,
             "io_wait_percent": snapshot.io_wait_percent,
             "queue_depth": snapshot.queue_depth,
+            "gpu_utilization_percent": snapshot.gpu_utilization_percent,
+            "gpu_memory_percent": snapshot.gpu_memory_percent,
+            "gpu_vendor": snapshot.gpu_vendor,
         },
         "execution_started": False,
     }
@@ -184,6 +190,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--memory-percent", type=float, default=0.0)
     p.add_argument("--io-wait-percent", type=float, default=0.0)
     p.add_argument("--queue-depth", type=int, default=0)
+    p.add_argument("--gpu-percent", type=float, default=None,
+                   help="Optional vendor-neutral GPU utilization from nvidia-smi or amd-smi")
+    p.add_argument("--gpu-memory-percent", type=float, default=None,
+                   help="Optional VRAM utilization percentage from nvidia-smi or amd-smi")
+    p.add_argument("--gpu-vendor", choices=("nvidia", "amd", "other"), default=None,
+                   help="Vendor label for the supplied GPU snapshot")
     p.add_argument("--cpu-count", type=int)
     p.add_argument("--limit", type=int)
     p.add_argument("--retry-attempt", type=int, default=1)

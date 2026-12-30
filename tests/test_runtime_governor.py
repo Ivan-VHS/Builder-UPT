@@ -1,3 +1,4 @@
+import json
 from __future__ import annotations
 
 import pytest
@@ -36,6 +37,14 @@ def test_heat_bands_and_worker_budget_are_deterministic() -> None:
     assert worker_budget(cool, cpu_count=8, configured_limit=6) == 6
     assert worker_budget(warm, cpu_count=8, configured_limit=6) == 4
     assert worker_budget(hot, cpu_count=8, configured_limit=6) == 3
+    gpu_hot = RuntimeSnapshot(
+        20.0, 35.0, 10.0,
+        gpu_utilization_percent=90.0,
+        gpu_memory_percent=88.0,
+        gpu_vendor="nvidia",
+    )
+    assert heat_band(gpu_hot) == "hot"
+    assert worker_budget(gpu_hot, cpu_count=8, configured_limit=6) == 3
     assert worker_budget(critical, cpu_count=8, configured_limit=6) == 1
 
 
@@ -104,3 +113,43 @@ def test_runtime_cli_rejects_invalid_snapshot_as_builder_error() -> None:
     args = build_parser().parse_args(["runtime", "--cpu-percent", "101"])
     with pytest.raises(BuilderError):
         args.func(args)
+
+
+def test_gpu_metrics_are_optional_bounded_and_vendor_neutral() -> None:
+    snapshot = RuntimeSnapshot(
+        10.0, 20.0, 5.0,
+        gpu_utilization_percent=99.0,
+        gpu_memory_percent=96.0,
+        gpu_vendor="amd",
+    )
+    assert heat_band(snapshot) == "critical"
+    for kwargs in (
+        {"gpu_utilization_percent": 101.0},
+        {"gpu_memory_percent": float("nan")},
+        {"gpu_vendor": "unknown"},
+    ):
+        with pytest.raises(ValueError):
+            RuntimeSnapshot(10.0, 20.0, 5.0, **kwargs)  # type: ignore[arg-type]
+
+
+def test_runtime_cli_accepts_amd_telemetry_and_reports_throttle(capsys: pytest.CaptureFixture[str]) -> None:
+    from builder_upt.cli import build_parser
+
+    parser = build_parser()
+    args = parser.parse_args([
+        "runtime",
+        "--cpu-percent", "20",
+        "--memory-percent", "30",
+        "--io-wait-percent", "5",
+        "--gpu-percent", "97",
+        "--gpu-memory-percent", "95",
+        "--gpu-vendor", "amd",
+        "--cpu-count", "12",
+        "--limit", "8",
+    ])
+    assert args.func(args) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["heat_band"] == "critical"
+    assert report["worker_budget"] == 1
+    assert report["snapshot"]["gpu_vendor"] == "amd"
+    assert report["execution_started"] is False
