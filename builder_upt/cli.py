@@ -92,7 +92,7 @@ def _cmd_package(args: argparse.Namespace) -> int:
             return fallback
         return label
     package_name = safe_label(args.name or source.name, source.name)
-    version = safe_label(args.version, "0.1.0")
+    version = safe_label(args.version, __version__)
     target_platform = safe_label(args.platform, platform.system().lower())
     target_arch = safe_label(args.arch, platform.machine().lower())
     target = output_dir / f"{package_name}-{version}-{target_platform}-{target_arch}.zip"
@@ -184,7 +184,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("source")
     p.add_argument("--output", default=None, help="Output directory (defaults to the per-user Builder-UPT package cache)")
     p.add_argument("--name")
-    p.add_argument("--version", default="0.1.0")
+    p.add_argument("--version", default=__version__)
     p.add_argument("--platform", default=platform.system().lower())
     p.add_argument("--arch", default=platform.machine().lower())
     p.add_argument(
