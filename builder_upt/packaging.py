@@ -403,7 +403,11 @@ def create_portable_zip(
                     raise PackageError(f"Unsafe source path: {relative}")
                 with _open_regular_file(path) as source_stream:
                     source_metadata = os.fstat(source_stream.fileno())
-                    permissions = stat.S_IMODE(source_metadata.st_mode) & 0o777
+                    permissions = (
+                        0o644
+                        if reproducible
+                        else (stat.S_IMODE(source_metadata.st_mode) & 0o777)
+                    )
                     info = zipfile.ZipInfo(
                         relative,
                         date_time=_zip_timestamp(path, reproducible=reproducible),
