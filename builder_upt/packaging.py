@@ -169,6 +169,11 @@ def _read_bounded_member(
 
 def verify_portable_zip(archive_path: Path) -> dict[str, Any]:
     """Verify bounded ZIP structure, exact membership and each file's SHA-256."""
+    archive_path = archive_path.expanduser()
+    if archive_path.is_symlink() or not archive_path.is_file():
+        raise PackageError("Package archive must be a regular, non-symlink file")
+    if archive_path.stat().st_size > MAX_PACKAGE_EXPANDED_BYTES:
+        raise PackageError("Compressed package exceeds the 2 GiB input limit")
     try:
         with zipfile.ZipFile(archive_path, "r") as archive:
             entries = archive.infolist()
