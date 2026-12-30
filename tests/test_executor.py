@@ -268,3 +268,25 @@ def test_log_callback_failure_does_not_orphan_the_build_process(tmp_path):
     )
     assert result["exit_code"] == 0
     assert result["log_callback_errors"] >= 1
+
+
+
+def test_streaming_output_redacts_secrets_before_log_callbacks(tmp_path):
+    from builder_upt.executor import _run_streaming
+    from builder_upt.safety import clean_environment
+    import os
+    import sys
+
+    logged = []
+    code = "print('GITHUB_TOKEN=ghp_" + "x" * 30 + "')"
+    result = _run_streaming(
+        [sys.executable, "-c", code],
+        cwd=tmp_path,
+        env=clean_environment(os.environ.copy()),
+        timeout=5,
+        log=logged.append,
+    )
+    assert result["exit_code"] == 0
+    output = "\\n".join(logged)
+    assert "ghp_" not in output
+    assert "[REDACTED]" in output
