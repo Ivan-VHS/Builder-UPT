@@ -25,3 +25,22 @@ Follow the exact setup, lint, test, build and packaging instructions in CONTRIBU
 ## Change discipline
 
 Keep the local runner and approval authority narrow. Update manifest schemas, examples, receipts, docs and tests together when their contracts change. Never describe a generated plan as executed or an unverified package as a trusted release.
+
+## Continuity doctrine and implementation evidence (mandatory)
+
+Use [Continuity Doctrine v1](docs/CONTINUITY_DOCTRINE_V1.md) as the cross-cutting engineering baseline and maintain [Continuity Evidence Ledger](docs/CONTINUITY_EVIDENCE_LEDGER_V1.json) as the repository-local control inventory.
+
+For each C001-C100 control:
+- map the requirement to the actual domain-owned source, contract, configuration or executable guard;
+- identify positive, negative, boundary and failure-path tests that exercise that behavior;
+- record the exact repository-native command and CI workflow;
+- record the verified revision and the remaining work before changing its maturity status.
+
+A path in candidate_evidence is only a navigation hint, not proof. Keep controls planned or blocked until an implementation and its executable verification are reviewed. A partial or implemented status requires an assigned verification command and reviewed evidence references. A green ledger audit proves only ledger structure and safe references; it does not certify product completeness.
+
+Use only this repository's existing languages, runtimes, compilers and build system. Do not add a language or parallel subsystem for portfolio uniformity. Preserve local ownership, API/ABI, data formats, safety boundaries and source-of-truth rules.
+
+Run:
+python -m py_compile tools/validate_continuity_doctrine.py tests/test_continuity_doctrine.py
+python -m unittest discover -s tests -p "test_continuity_doctrine.py" -v
+python tools/validate_continuity_doctrine.py
