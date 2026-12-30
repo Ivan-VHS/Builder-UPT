@@ -8,7 +8,7 @@ import subprocess
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, NoReturn
 from .errors import BuildError, SafetyError
 from .models import BuildPlan
 from .safety import clean_environment, safe_output_root, validate_command, validate_relative_artifact
@@ -87,13 +87,67 @@ def run_plan(plan: BuildPlan, project: Path, *, output: Path | None = None,
         return _run_plan_locked(plan, project, output_root, log=log)
 
 
+def _write_build_receipt(output_root: Path, receipt: dict[str, Any]) -> Path:
+    """Persist a complete build receipt atomically."""
+    receipt_path = output_root / "builder-upt-receipt.json"
+    temporary = receipt_path.with_suffix(".tmp")
+    try:
+        if temporary.is_symlink():
+            raise OSError(f"Refusing to write through receipt temporary symlink: {temporary}")
+        temporary.write_text(
+            json.dumps(receipt, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        temporary.replace(receipt_path)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
+    return receipt_path
+
+
 def _run_plan_locked(plan: BuildPlan, project: Path, output_root: Path, *,
                      log: LogCallback | None = None) -> dict[str, Any]:
     events: list[dict[str, Any]] = []
+    artifacts: list[dict[str, Any]] = []
     started = datetime.now(timezone.utc).isoformat()
     build_env = clean_environment()
+
+    def fail(
+        message: str,
+        error_type: type[BuildError] | type[SafetyError] = BuildError,
+    ) -> NoReturn:
+        receipt: dict[str, Any] = {
+            "schema": "builder-upt.build-receipt.v1",
+            "project_id": plan.project_id,
+            "target_id": plan.target_id,
+            "plan_schema": plan.schema,
+            "started_at": started,
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+            "output_directory": str(output_root),
+            "steps": events,
+            "artifacts": artifacts,
+            "status": "failed",
+            "failure": {"code": error_type.code, "message": message},
+        }
+        try:
+            _write_build_receipt(output_root, receipt)
+        except OSError as receipt_error:
+            receipt["receipt_write_error"] = str(receipt_error)
+        raise error_type(message, details=receipt)
+
     for step in plan.ordered_steps:
-        validate_command(step.argv)
+        try:
+            validate_command(step.argv)
+        except SafetyError as exc:
+            events.append({
+                "step_id": step.step_id,
+                "status": "rejected",
+                "duration_seconds": 0.0,
+                "output_tail": "",
+                "error": str(exc),
+            })
+            fail(str(exc), SafetyError)
+
         line = "$ " + " ".join(step.argv)
         if log:
             log(line)
@@ -104,40 +158,98 @@ def _run_plan_locked(plan: BuildPlan, project: Path, output_root: Path, *,
             output_text = exc.stdout or ""
             if isinstance(output_text, bytes):
                 output_text = output_text.decode("utf-8", errors="replace")
-            events.append({"step_id": step.step_id, "status": "timeout", "duration_seconds": time.monotonic()-begin,
-                           "output": output_text[-20000:]})
-            raise BuildError(f"Step {step.step_id} timed out", details=events) from exc
+            message = f"Step {step.step_id} timed out"
+            events.append({
+                "step_id": step.step_id,
+                "status": "timeout",
+                "duration_seconds": round(time.monotonic() - begin, 3),
+                "output_tail": output_text[-20000:],
+            })
+            fail(message)
         except OSError as exc:
-            raise BuildError(f"Cannot launch {step.step_id}: {exc}", details=events) from exc
+            message = f"Cannot launch {step.step_id}: {exc}"
+            events.append({
+                "step_id": step.step_id,
+                "status": "launch_failed",
+                "duration_seconds": round(time.monotonic() - begin, 3),
+                "output_tail": "",
+                "error": str(exc),
+            })
+            fail(message)
+
         output_text = completed.stdout or ""
         if log and output_text:
             for part in output_text.splitlines():
                 log(part)
-        event = {"step_id": step.step_id, "status": "success" if completed.returncode == 0 else "failed",
-                 "exit_code": completed.returncode, "duration_seconds": round(time.monotonic()-begin, 3),
-                 "output_tail": output_text[-20000:]}
+        event = {
+            "step_id": step.step_id,
+            "status": "success" if completed.returncode == 0 else "failed",
+            "exit_code": completed.returncode,
+            "duration_seconds": round(time.monotonic() - begin, 3),
+            "output_tail": output_text[-20000:],
+        }
         events.append(event)
         if completed.returncode != 0:
-            raise BuildError(f"Step {step.step_id} failed with exit code {completed.returncode}", details=events)
-    artifacts: list[dict[str, Any]] = []
+            fail(f"Step {step.step_id} failed with exit code {completed.returncode}")
+
     for step in plan.ordered_steps:
         for relative in step.expected_artifacts:
-            artifact_path = validate_relative_artifact(output_root, relative)
+            try:
+                artifact_path = validate_relative_artifact(output_root, relative)
+            except SafetyError as exc:
+                artifacts.append({
+                    "artifact_id": relative,
+                    "target_id": plan.target_id,
+                    "status": "rejected",
+                    "error": str(exc),
+                })
+                fail(str(exc), SafetyError)
             if not artifact_path.is_file():
-                raise BuildError(f"Expected artifact is missing: {relative}", details=events)
-            artifacts.append({"artifact_id": relative, "target_id": plan.target_id,
-                              "path": str(artifact_path), "size": artifact_path.stat().st_size,
-                              "digest": sha256_file(artifact_path), "status": "verified"})
-    finished = datetime.now(timezone.utc).isoformat()
-    receipt = {"schema": "builder-upt.build-receipt.v1", "project_id": plan.project_id,
-               "target_id": plan.target_id, "plan_schema": plan.schema,
-               "started_at": started, "finished_at": finished,
-               "output_directory": str(output_root), "steps": events,
-               "artifacts": artifacts, "status": "succeeded"}
-    receipt_path = output_root / "builder-upt-receipt.json"
-    temporary = receipt_path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(receipt, indent=2, ensure_ascii=False), encoding="utf-8")
-    temporary.replace(receipt_path)
+                artifacts.append({
+                    "artifact_id": relative,
+                    "target_id": plan.target_id,
+                    "status": "missing",
+                })
+                fail(f"Expected artifact is missing: {relative}")
+            try:
+                size = artifact_path.stat().st_size
+                digest = sha256_file(artifact_path)
+            except OSError as exc:
+                artifacts.append({
+                    "artifact_id": relative,
+                    "target_id": plan.target_id,
+                    "status": "unreadable",
+                    "error": str(exc),
+                })
+                fail(f"Cannot verify expected artifact {relative}: {exc}")
+            artifacts.append({
+                "artifact_id": relative,
+                "target_id": plan.target_id,
+                "path": str(artifact_path),
+                "size": size,
+                "digest": digest,
+                "status": "verified",
+            })
+
+    receipt = {
+        "schema": "builder-upt.build-receipt.v1",
+        "project_id": plan.project_id,
+        "target_id": plan.target_id,
+        "plan_schema": plan.schema,
+        "started_at": started,
+        "finished_at": datetime.now(timezone.utc).isoformat(),
+        "output_directory": str(output_root),
+        "steps": events,
+        "artifacts": artifacts,
+        "status": "succeeded",
+    }
+    try:
+        _write_build_receipt(output_root, receipt)
+    except OSError as exc:
+        raise BuildError(
+            f"Build succeeded but its receipt could not be persisted: {exc}",
+            details=receipt,
+        ) from exc
     return receipt
 
 def sha256_file(path: Path) -> str:

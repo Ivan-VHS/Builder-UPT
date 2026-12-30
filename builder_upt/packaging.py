@@ -106,10 +106,31 @@ def verify_portable_zip(archive_path: Path) -> dict[str, Any]:
 
 
 def _safe_archive_path(value: str) -> bool:
-    if (not value or value.startswith("/") or "\\" in value or ":" in value
-            or "\\x00" in value):
+    if not isinstance(value, str) or not value:
+        return False
+    if (
+        value.startswith("/")
+        or "\\" in value
+        or ":" in value
+        or any(ord(character) < 32 or ord(character) == 127 for character in value)
+    ):
         return False
     return all(part not in {"", ".", ".."} for part in value.split("/"))
+
+
+def _checksum_files(directory: Path) -> list[tuple[str, Path]]:
+    """Return the exact regular-file inventory covered by SHA256SUMS.txt."""
+    manifest = directory / "SHA256SUMS.txt"
+    temporary = manifest.with_suffix(".tmp")
+    result: list[tuple[str, Path]] = []
+    for path in sorted(directory.rglob("*")):
+        if path in {manifest, temporary} or path.is_symlink() or not path.is_file():
+            continue
+        relative = path.relative_to(directory).as_posix()
+        if not _safe_archive_path(relative):
+            raise PackageError(f"Unsafe path cannot be added to SHA256SUMS.txt: {relative!r}")
+        result.append((relative, path))
+    return result
 
 
 def create_portable_zip(source: Path, destination: Path, *, product_name: str | None = None,
@@ -125,6 +146,8 @@ def create_portable_zip(source: Path, destination: Path, *, product_name: str | 
     manifest_files = []
     temp = destination.with_suffix(destination.suffix + ".tmp")
     try:
+        if temp.is_symlink():
+            raise PackageError(f"Refusing to write through package temporary symlink: {temp}")
         with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
             for path in files:
                 relative = path.relative_to(source).as_posix()
@@ -158,6 +181,9 @@ def create_portable_zip(source: Path, destination: Path, *, product_name: str | 
                              compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
         verify_portable_zip(temp)
         temp.replace(destination)
+    except PackageError:
+        temp.unlink(missing_ok=True)
+        raise
     except (OSError, zipfile.BadZipFile) as exc:
         temp.unlink(missing_ok=True)
         raise PackageError(f"Could not create portable archive: {exc}") from exc
@@ -184,11 +210,7 @@ def verify_checksums(directory: Path) -> dict[str, Any]:
                 or name in expected):
             raise PackageError("SHA256SUMS.txt contains an invalid or duplicate entry")
         expected[name] = digest
-    actual_files = {
-        path.relative_to(directory).as_posix()
-        for path in directory.rglob("*")
-        if path.is_file() and not path.is_symlink() and path != manifest_path
-    }
+    actual_files = {name for name, _ in _checksum_files(directory)}
     if actual_files != set(expected):
         missing = sorted(set(expected) - actual_files)
         extra = sorted(actual_files - set(expected))
@@ -204,12 +226,22 @@ def verify_checksums(directory: Path) -> dict[str, Any]:
 
 
 def write_checksums(directory: Path) -> Path:
-    rows = []
-    for path in sorted(directory.iterdir()):
-        if path.is_file() and path.name != "SHA256SUMS.txt" and not path.name.endswith(".tmp"):
-            rows.append(f"{sha256_file(path)}  {path.name}")
-    target = directory / "SHA256SUMS.txt"
-    temp = target.with_suffix(".tmp")
-    temp.write_text("\n".join(rows) + "\n", encoding="utf-8")
-    temp.replace(target)
-    return target
+    try:
+        directory = directory.expanduser().resolve(strict=True)
+        if not directory.is_dir():
+            raise PackageError("Checksum source must be a directory")
+        rows = [
+            f"{sha256_file(path)}  {relative}"
+            for relative, path in _checksum_files(directory)
+        ]
+        target = directory / "SHA256SUMS.txt"
+        temp = target.with_suffix(".tmp")
+        if temp.is_symlink():
+            raise PackageError(f"Refusing to write through checksum temporary symlink: {temp}")
+        temp.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        temp.replace(target)
+        return target
+    except PackageError:
+        raise
+    except (OSError, UnicodeError) as exc:
+        raise PackageError(f"Could not write SHA256SUMS.txt: {exc}") from exc
