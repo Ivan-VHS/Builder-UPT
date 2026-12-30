@@ -1,0 +1,147 @@
+name: Builder-UPT Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: builder-upt-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-x64:
+    name: Windows x64 · EXE + Setup
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install packaging tools
+        run: python -m pip install --upgrade pip pytest ".[freeze]"
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Verify tag and package version
+        shell: pwsh
+        run: |
+          $Version = (Get-Content VERSION -Raw).Trim()
+          if ("v$Version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match VERSION $Version" }
+      - name: Build Windows executables and installer
+        shell: pwsh
+        run: .\packaging\build_windows_exe.ps1
+      - name: Verify Windows release files
+        shell: pwsh
+        run: |
+          $Version = (Get-Content VERSION -Raw).Trim()
+          $Required = @("dist\Builder-UPT.exe", "dist\builder-upt.exe", "dist\Builder-UPT-Setup-$Version.exe")
+          foreach ($File in $Required) { if (-not (Test-Path $File)) { throw "Missing release file: $File" } }
+          & "dist\builder-upt.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "CLI smoke test failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Builder-UPT-windows-x64
+          path: |
+            dist/*.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  linux-x64:
+    name: Linux x64 · standalone binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install packaging tools
+        run: python -m pip install --upgrade pip pytest ".[freeze]"
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Build standalone binaries
+        run: |
+          python -m PyInstaller --noconfirm --clean --onefile --name Builder-UPT --paths . --distpath dist desktop/builder_upt.py
+          python -m PyInstaller --noconfirm --clean --onefile --name builder-upt --paths . --distpath dist packaging/cli_entry.py
+          chmod +x dist/Builder-UPT dist/builder-upt
+          dist/builder-upt --version
+          tar -czf dist/Builder-UPT-linux-x64.tar.gz -C dist Builder-UPT builder-upt
+          sha256sum dist/Builder-UPT-linux-x64.tar.gz > dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Builder-UPT-linux-x64
+          path: |
+            dist/Builder-UPT-linux-x64.tar.gz
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  macos:
+    name: macOS · app bundle + CLI
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Install packaging tools
+        run: python -m pip install --upgrade pip pytest ".[freeze]"
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Build standalone app and CLI
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --name Builder-UPT --paths . --distpath dist desktop/builder_upt.py
+          python -m PyInstaller --noconfirm --clean --onefile --name builder-upt --paths . --distpath dist packaging/cli_entry.py
+          dist/builder-upt --version
+          ditto -c -k --sequesterRsrc --keepParent dist/Builder-UPT.app dist/Builder-UPT-macos-app.zip
+          shasum -a 256 dist/Builder-UPT-macos-app.zip dist/builder-upt > dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Builder-UPT-macos
+          path: |
+            dist/Builder-UPT-macos-app.zip
+            dist/builder-upt
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  draft-release:
+    name: Assemble draft release
+    needs: [windows-x64, linux-x64, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: false
+      - name: Create checksums for release assets
+        run: |
+          find release-assets -type f ! -name SHA256SUMS-ALL.txt -print0 | sort -z | xargs -0 sha256sum > release-assets/SHA256SUMS-ALL.txt
+      - name: Publish draft GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/Builder-UPT-windows-x64/*.exe
+            release-assets/Builder-UPT-windows-x64/SHA256SUMS.txt
+            release-assets/Builder-UPT-linux-x64/*.tar.gz
+            release-assets/Builder-UPT-linux-x64/SHA256SUMS.txt
+            release-assets/Builder-UPT-macos/Builder-UPT-macos-app.zip
+            release-assets/Builder-UPT-macos/builder-upt
+            release-assets/SHA256SUMS-ALL.txt

@@ -1,41 +1,56 @@
 from __future__ import annotations
-import hashlib
+
 import json
 import os
-import shutil
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
 from .errors import PackageError
-from .safety import validate_relative_artifact
 from .executor import sha256_file
 
-EXCLUDED_DIRS = {".git", ".hg", ".svn", "__pycache__", ".pytest_cache", ".mypy_cache", ".venv", "venv", "node_modules", "target", "build", "dist"}
-EXCLUDED_NAMES = {".env", ".env.local", ".env.production", "id_rsa", "id_ed25519", "secrets.json", "credentials.json"}
+EXCLUDED_DIRS = {
+    ".git", ".hg", ".svn", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
+    ".venv", "venv", "node_modules", "target", "build", "dist", ".tox", ".nox",
+}
+EXCLUDED_NAMES = {
+    ".env", ".env.local", ".env.production", "id_rsa", "id_ed25519", "secrets.json",
+    "credentials.json", ".npmrc", ".pypirc", "netrc", ".netrc", "credentials", "credentials.txt",
+}
+EXCLUDED_SUFFIXES = (".pem", ".pfx", ".p12", ".key", ".keystore", ".jks")
+
 
 def collect_files(source: Path, *, include_hidden: bool = False) -> list[Path]:
-    source = source.resolve(strict=True)
-    if not source.is_dir():
+    try:
+        source_root = source.expanduser().resolve(strict=True)
+    except OSError as exc:
+        raise PackageError(f"Package source is not accessible: {exc}") from exc
+    if not source_root.is_dir():
         raise PackageError("Package source must be a directory")
+
     files: list[Path] = []
-    for path in sorted(source.rglob("*")):
-        rel = path.relative_to(source)
-        if any(part in EXCLUDED_DIRS for part in rel.parts):
-            continue
-        hidden_parts = [part for part in rel.parts if part.startswith(".")]
-        # Keep the repository CI workflow in the source release; continue to omit other dotfiles by default.
-        if not include_hidden and hidden_parts and not (rel.parts[0] == ".github"):
-            continue
-        lowered = path.name.lower()
-        if lowered in EXCLUDED_NAMES or lowered.startswith(".env") or lowered.endswith((".pem", ".pfx", ".p12", ".key", ".keystore")):
-            continue
-        if lowered in {".npmrc", ".pypirc", "netrc", ".netrc", "credentials", "credentials.txt"}:
-            continue
-        if path.is_symlink():
-            continue
-        if path.is_file():
-            files.append(path)
+    for current, directories, filenames in os.walk(source_root, topdown=True, followlinks=False):
+        current_path = Path(current)
+        relative_dir = current_path.relative_to(source_root)
+        directories[:] = [
+            name for name in sorted(directories)
+            if name.lower() not in EXCLUDED_DIRS
+            and not (current_path / name).is_symlink()
+            and (include_hidden or name == ".github" or not name.startswith("."))
+        ]
+        for filename in sorted(filenames):
+            path = current_path / filename
+            relative = path.relative_to(source_root)
+            if path.is_symlink():
+                continue
+            if not include_hidden and any(part.startswith(".") for part in relative.parts) and relative.parts[0] != ".github":
+                continue
+            lowered = filename.lower()
+            if lowered in EXCLUDED_NAMES or lowered.startswith(".env") or lowered.endswith(EXCLUDED_SUFFIXES):
+                continue
+            if path.is_file():
+                files.append(path)
     return files
 
 def verify_portable_zip(archive_path: Path) -> dict[str, Any]:
@@ -135,113 +150,60 @@ def _checksum_files(directory: Path) -> list[tuple[str, Path]]:
 
 def create_portable_zip(source: Path, destination: Path, *, product_name: str | None = None,
                         version: str = "0.0.0", platform: str = "unknown", arch: str = "unknown") -> dict[str, Any]:
-    source = source.resolve(strict=True)
-    destination = destination.expanduser().resolve()
-    if destination == source or source in destination.parents:
-        raise PackageError("Package destination must stay outside the source tree")
-    files = collect_files(source)
+    try:
+        source_root = source.expanduser().resolve(strict=True)
+    except OSError as exc:
+        raise PackageError(f"Package source is not accessible: {exc}") from exc
+    if not source_root.is_dir():
+        raise PackageError("Package source must be a directory")
+    files = collect_files(source_root)
     if not files:
         raise PackageError("No eligible files found to package")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    manifest_files = []
-    temp = destination.with_suffix(destination.suffix + ".tmp")
-    try:
-        if temp.is_symlink():
-            raise PackageError(f"Refusing to write through package temporary symlink: {temp}")
-        with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
-            for path in files:
-                relative = path.relative_to(source).as_posix()
-                info = zipfile.ZipInfo(relative, date_time=(1980, 1, 1, 0, 0, 0))
-                info.compress_type = zipfile.ZIP_DEFLATED
-                info.external_attr = 0o100644 << 16
-                payload = path.read_bytes()
-                info.file_size = len(payload)
-                archive.writestr(info, payload, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
-                manifest_files.append({"path": relative, "size": len(payload), "sha256": hashlib.sha256(payload).hexdigest()})
-            source_date_epoch = os.environ.get("SOURCE_DATE_EPOCH")
-            if source_date_epoch is not None:
-                try:
-                    epoch = int(source_date_epoch)
-                    if epoch < 0:
-                        raise ValueError("negative epoch")
-                    created_at = datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat()
-                except (ValueError, OverflowError, OSError) as exc:
-                    raise PackageError("SOURCE_DATE_EPOCH must be a valid non-negative Unix timestamp") from exc
-            else:
-                epoch = None
-                created_at = None
-            package_manifest = {"schema": "builder-upt.package-manifest.v1", "name": product_name or source.name,
-                                "version": version, "platform": platform, "architecture": arch,
-                                "created_at": created_at, "source_date_epoch": epoch,
-                                "reproducible": True, "files": manifest_files}
-            manifest_info = zipfile.ZipInfo("BUILDER-UPT-MANIFEST.json", date_time=(1980, 1, 1, 0, 0, 0))
-            manifest_info.compress_type = zipfile.ZIP_DEFLATED
-            manifest_info.external_attr = 0o100644 << 16
-            archive.writestr(manifest_info, json.dumps(package_manifest, indent=2, ensure_ascii=False),
-                             compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
-        verify_portable_zip(temp)
-        temp.replace(destination)
-    except PackageError:
-        temp.unlink(missing_ok=True)
-        raise
-    except (OSError, zipfile.BadZipFile) as exc:
-        temp.unlink(missing_ok=True)
-        raise PackageError(f"Could not create portable archive: {exc}") from exc
-    return {"path": str(destination), "size": destination.stat().st_size, "sha256": sha256_file(destination),
-            "files": len(files), "manifest": package_manifest}
 
-def verify_checksums(directory: Path) -> dict[str, Any]:
-    """Verify the checksum manifest against the exact set of regular files."""
-    directory = directory.resolve(strict=True)
-    manifest_path = directory / "SHA256SUMS.txt"
-    if not manifest_path.is_file() or manifest_path.is_symlink():
-        raise PackageError("SHA256SUMS.txt is missing or is not a regular file")
+    target = destination.expanduser().resolve()
+    if target == source_root or source_root in target.parents:
+        raise PackageError("Package archive must be written outside the source tree")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_name(target.name + ".tmp")
+    manifest_files = []
+    package_manifest = {
+        "schema": "builder-upt.package-manifest.v1", "name": product_name or source_root.name,
+        "version": version, "platform": platform, "architecture": arch,
+        "created_at": datetime.now(timezone.utc).isoformat(), "files": manifest_files,
+    }
     try:
-        rows = manifest_path.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeError) as exc:
-        raise PackageError(f"Cannot read SHA256SUMS.txt: {exc}") from exc
-    expected: dict[str, str] = {}
-    for row in rows:
-        if len(row) < 67 or row[64:66] != "  ":
-            raise PackageError("SHA256SUMS.txt contains a malformed row")
-        digest, name = row[:64], row[66:]
-        if (any(ch not in "0123456789abcdef" for ch in digest)
-                or not _safe_archive_path(name) or name == manifest_path.name
-                or name in expected):
-            raise PackageError("SHA256SUMS.txt contains an invalid or duplicate entry")
-        expected[name] = digest
-    actual_files = {name for name, _ in _checksum_files(directory)}
-    if actual_files != set(expected):
-        missing = sorted(set(expected) - actual_files)
-        extra = sorted(actual_files - set(expected))
-        raise PackageError(f"Checksum inventory mismatch; missing={missing}, extra={extra}")
-    for name, expected_digest in expected.items():
-        candidate = directory / Path(*name.split("/"))
-        if candidate.is_symlink() or not candidate.is_file():
-            raise PackageError(f"Checksum entry is not a regular file: {name}")
-        actual_digest = sha256_file(candidate)
-        if actual_digest != expected_digest:
-            raise PackageError(f"SHA-256 mismatch for {name}")
-    return {"valid": True, "files": len(expected)}
+        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+            for path in files:
+                relative = path.relative_to(source_root).as_posix()
+                archive.write(path, relative)
+                manifest_files.append({"path": relative, "size": path.stat().st_size, "sha256": sha256_file(path)})
+            archive.writestr("BUILDER-UPT-MANIFEST.json", json.dumps(package_manifest, indent=2, ensure_ascii=False) + "\n")
+        # Re-open before replacement so a truncated archive never replaces a valid prior package.
+        with zipfile.ZipFile(temporary, "r") as archive:
+            bad_member = archive.testzip()
+            if bad_member:
+                raise PackageError(f"ZIP verification failed at {bad_member}")
+        os.replace(temporary, target)
+    except (OSError, zipfile.BadZipFile) as exc:
+        temporary.unlink(missing_ok=True)
+        raise PackageError(f"Could not create portable archive: {exc}") from exc
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
+
+    return {"path": str(target), "size": target.stat().st_size, "sha256": sha256_file(target),
+            "files": len(files), "manifest": package_manifest}
 
 
 def write_checksums(directory: Path) -> Path:
-    try:
-        directory = directory.expanduser().resolve(strict=True)
-        if not directory.is_dir():
-            raise PackageError("Checksum source must be a directory")
-        rows = [
-            f"{sha256_file(path)}  {relative}"
-            for relative, path in _checksum_files(directory)
-        ]
-        target = directory / "SHA256SUMS.txt"
-        temp = target.with_suffix(".tmp")
-        if temp.is_symlink():
-            raise PackageError(f"Refusing to write through checksum temporary symlink: {temp}")
-        temp.write_text("\n".join(rows) + "\n", encoding="utf-8")
-        temp.replace(target)
-        return target
-    except PackageError:
-        raise
-    except (OSError, UnicodeError) as exc:
-        raise PackageError(f"Could not write SHA256SUMS.txt: {exc}") from exc
+    if not directory.exists() or not directory.is_dir():
+        raise PackageError(f"Checksum directory does not exist: {directory}")
+    rows = []
+    for path in sorted(directory.iterdir()):
+        if path.is_file() and path.name != "SHA256SUMS.txt" and not path.name.endswith(".tmp"):
+            rows.append(f"{sha256_file(path)}  {path.name}")
+    target = directory / "SHA256SUMS.txt"
+    temporary = target.with_name(target.name + ".tmp")
+    temporary.write_text("\n".join(rows) + ("\n" if rows else ""), encoding="utf-8")
+    os.replace(temporary, target)
+    return target

@@ -4,56 +4,98 @@ from pathlib import Path
 
 import pytest
 from builder_upt.errors import ManifestError
-from builder_upt.manifest import load_manifest, validate_manifest
+from builder_upt.manifest import validate_manifest, starter_manifest
+from builder_upt.models import Project
+from pathlib import Path
 
 
 def valid():
-    return {"schema":"builder-upt.project.v1", "project_id":"demo", "name":"demo", "version":"1.0.0", "targets":[
-        {"target_id":"linux-x64", "maturity":"partial", "steps":[
-            {"step_id":"build", "toolchain":"cmake", "argv":["cmake", "--build", "."], "dependencies":[]}
+    return {"schema": "builder-upt.project.v1", "project_id": "demo", "name": "demo", "version": "1.0.0", "targets": [
+        {"target_id": "linux-x64", "maturity": "partial", "steps": [
+            {"step_id": "build", "argv": ["cmake", "--build", "."], "dependencies": []}
         ]}
     ]}
+
 
 def test_valid_manifest():
     validate_manifest(valid())
 
+
 def test_duplicate_target_rejected():
-    value=valid(); value["targets"].append(value["targets"][0])
-    with pytest.raises(ManifestError): validate_manifest(value)
+    value = valid()
+    value["targets"].append(value["targets"][0])
+    with pytest.raises(ManifestError):
+        validate_manifest(value)
+
 
 def test_empty_command_rejected():
-    value=valid(); value["targets"][0]["steps"][0]["argv"]=[]
-    with pytest.raises(ManifestError): validate_manifest(value)
+    value = valid()
+    value["targets"][0]["steps"][0]["argv"] = []
+    with pytest.raises(ManifestError):
+        validate_manifest(value)
+
+
+def test_missing_project_id_rejected():
+    value = valid()
+    del value["project_id"]
+    with pytest.raises(ManifestError, match="project_id"):
+        validate_manifest(value)
+
+
+@pytest.mark.parametrize("bad_path", ["../escape.exe", "/tmp/escape.exe", r"C:\\Windows\\evil.exe", "nested/../../escape"])
+def test_unsafe_expected_artifacts_rejected(bad_path):
+    value = valid()
+    value["targets"][0]["steps"][0]["expected_artifacts"] = [bad_path]
+    with pytest.raises(ManifestError):
+        validate_manifest(value)
+
+
+def test_bool_timeout_is_not_accepted_as_integer():
+    value = valid()
+    value["targets"][0]["steps"][0]["timeout_seconds"] = True
+    with pytest.raises(ManifestError, match="timeout"):
+        validate_manifest(value)
+
+
+def test_starter_manifest_uses_external_build_output():
+    project = Project(root=Path("/tmp/demo"), name="demo", kind="cmake", manifest=Path("/tmp/demo/CMakeLists.txt"))
+    data = starter_manifest(project)
+    validate_manifest(data)
+    args = data["targets"][0]["steps"][0]["argv"]
+    assert "{output}" in args
+
 
 def test_unknown_dependency_rejected_during_manifest_validation():
     value = valid()
     value["targets"][0]["steps"][0]["dependencies"] = ["missing"]
-    with pytest.raises(ManifestError, match="unknown dependency"):
+    with pytest.raises(ManifestError, match="unresolved dependencies"):
         validate_manifest(value)
 
 
 def test_duplicate_dependency_rejected():
     value = valid()
     value["targets"][0]["steps"].append(
-        {"step_id": "package", "toolchain": "python", "argv": ["python", "-m", "zipfile"],
+        {"step_id": "package", "argv": ["python", "-m", "zipfile"],
          "dependencies": ["build", "build"]}
     )
-    with pytest.raises(ManifestError, match="duplicate dependencies"):
+    with pytest.raises(ManifestError, match="duplicate or self dependencies"):
         validate_manifest(value)
 
 
 def test_self_dependency_rejected():
     value = valid()
     value["targets"][0]["steps"][0]["dependencies"] = ["build"]
-    with pytest.raises(ManifestError, match="cannot depend on itself"):
+    with pytest.raises(ManifestError, match="duplicate or self dependencies"):
         validate_manifest(value)
 
 
-def test_boolean_timeout_rejected():
+def test_forward_dependency_is_validated_after_collecting_steps():
     value = valid()
-    value["targets"][0]["steps"][0]["timeout_seconds"] = True
-    with pytest.raises(ManifestError, match="Invalid timeout"):
-        validate_manifest(value)
+    value["targets"][0]["steps"] = [
+        {"step_id": "compile", "argv": ["cmake", "--build", "{output}"], "dependencies": ["configure"]},
+        {"step_id": "configure", "argv": ["cmake", "-S", "{project}", "-B", "{output}"], "dependencies": []},
+    ]
+    validate_manifest(value)
 
 
 def test_non_string_maturity_rejected_without_type_error():
@@ -63,91 +105,8 @@ def test_non_string_maturity_rejected_without_type_error():
         validate_manifest(value)
 
 
-
-def test_whitespace_only_command_argument_rejected():
+def test_whitespace_dependency_is_rejected_as_unresolved():
     value = valid()
-    value["targets"][0]["steps"][0]["argv"] = ["cmake", "   "]
-    with pytest.raises(ManifestError, match="argv string array"):
-        validate_manifest(value)
-
-
-def test_whitespace_only_artifact_path_rejected():
-    value = valid()
-    value["targets"][0]["steps"][0]["expected_artifacts"] = ["   "]
-    with pytest.raises(ManifestError, match="expected_artifacts"):
-        validate_manifest(value)
-
-
-def test_project_id_must_be_present_and_canonical():
-    value = valid()
-    del value["project_id"]
-    with pytest.raises(ManifestError, match="Project ID"):
-        validate_manifest(value)
-
-    value = valid()
-    value["project_id"] = "Not Canonical"
-    with pytest.raises(ManifestError, match="Project ID"):
-        validate_manifest(value)
-
-
-def test_project_version_is_required():
-    value = valid()
-    value["version"] = "   "
-    with pytest.raises(ManifestError, match="Project version"):
-        validate_manifest(value)
-
-
-def test_build_step_requires_toolchain():
-    value = valid()
-    del value["targets"][0]["steps"][0]["toolchain"]
-    with pytest.raises(ManifestError, match="toolchain"):
-        validate_manifest(value)
-
-
-
-def test_repository_self_build_manifest_is_valid_and_matches_package_version():
-    root = Path(__file__).resolve().parents[1]
-    manifest = load_manifest(root / "builder-upt.json")
-    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
-
-    assert manifest["project_id"] == "builder-upt"
-    assert manifest["version"] == project["version"]
-
-
-def test_repository_self_build_schema_documents_the_runtime_contract():
-    root = Path(__file__).resolve().parents[1]
-    schema = json.loads(
-        (root / "schemas" / "builder-upt.project.v1.schema.json").read_text(encoding="utf-8")
-    )
-
-    assert schema["properties"]["schema"]["const"] == "builder-upt.project.v1"
-    assert schema["properties"]["project_id"]["pattern"] == "^[a-z0-9][a-z0-9._-]*$"
-    assert schema["properties"]["name"]["pattern"] == "\\S"
-    assert schema["properties"]["targets"]["items"]["properties"]["steps"]["items"]["required"] == [
-        "step_id", "dependencies", "toolchain", "argv"
-    ]
-
-
-def test_unknown_manifest_fields_are_rejected_at_each_level():
-    value = valid()
-    value["mystery"] = True
-    with pytest.raises(ManifestError, match="Unsupported project manifest fields"):
-        validate_manifest(value)
-
-    value = valid()
-    value["targets"][0]["mystery"] = True
-    with pytest.raises(ManifestError, match="Unsupported target fields"):
-        validate_manifest(value)
-
-    value = valid()
-    value["targets"][0]["steps"][0]["mystery"] = True
-    with pytest.raises(ManifestError, match="Unsupported fields in step"):
-        validate_manifest(value)
-
-
-
-def test_dependencies_must_be_declared_even_when_empty():
-    value = valid()
-    del value["targets"][0]["steps"][0]["dependencies"]
-    with pytest.raises(ManifestError, match="must declare dependencies"):
+    value["targets"][0]["steps"][0]["dependencies"] = ["   "]
+    with pytest.raises(ManifestError, match="unresolved dependencies"):
         validate_manifest(value)

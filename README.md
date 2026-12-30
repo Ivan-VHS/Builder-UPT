@@ -1,88 +1,227 @@
-# Builder-UPT: Manifest-Driven Project Builder and Packager
+# Builder-UPT 1.1.0
 
 > A local Python tool for detecting project toolchains, describing build steps in a manifest, reviewing an execution plan and creating portable release archives.
 
-**English** · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
+Builder-UPT is a native desktop and command-line build orchestrator. It discovers common project types, inventories installed toolchains, validates a declarative dependency graph, runs reviewed local commands, records execution receipts, verifies declared artifacts by SHA-256, and creates portable ZIP distributions.
 
-## What it does
+> Builder-UPT is not a compiler and does not sandbox compilers or project build scripts. A build can execute arbitrary code with the current user's permissions. Use trusted source or an isolated, unprivileged build environment.
 
-- Detects common project types and inventories available local toolchains.
-- Creates a starter \`builder-upt.json\` manifest for a project.
-- Validates a target manifest and prints a deterministic, dependency-ordered build plan.
-- Executes the reviewed plan with constrained command arguments and an explicit confirmation step.
-- Packages a selected output directory into a filtered portable ZIP and writes checksums.
-- Includes both a CLI and a desktop workbench.
+## What's included
+
+- Native Tk desktop workbench with project discovery, toolchain inventory, target selection, build planning, streaming logs, receipts, and portable packaging.
+- CLI: `init`, `inspect`, `plan`, `build`, `package`, `doctor`.
+- Project discovery: CMake, Cargo, .NET, Go, Python, Node, Java, and Make.
+- Deterministic build graph with duplicate IDs, missing dependencies, and cycle detection.
+- Explicit build confirmation; direct argument arrays; shell launchers blocked by default; per-step timeouts.
+- Per-project external cache paths, external tool caches where supported, bounded streaming output, success/failure receipts.
+- Expected artifact verification with path-traversal/symlink escape checks and SHA-256 evidence.
+- Portable ZIP packaging with file inventory and hashes, secret/private-key exclusions, and archive self-verification.
+- Reaper `.rpr` build-graph planner and original test fixture retained under `reaper-ops/`.
+- PyInstaller standalone app/CLI builds, Windows Inno Setup recipe, CI matrix, and native-platform draft-release workflow.
 
 ## Requirements
 
 - Python 3.11 or newer.
-- No mandatory third-party runtime dependencies.
-- Optional: PyInstaller 6 or newer for freezing/packaging the desktop application.
+- Tk support for the desktop workbench (on Linux install your distribution's Tk package, e.g. `python3-tk`).
+- Install the compiler/build system required by the project you intend to build.
+- CMake 3.16+ and a C++ compiler to build the included integration example.
+- Windows executable/installer packaging additionally requires PyInstaller and Inno Setup 6/7.
 
-## Install
+No third-party runtime dependencies are required. `pytest` and `PyInstaller` are development/release extras.
 
-From the repository root:
+## Install and launch
+
+### From a source checkout
 
 ~~~bash
 python -m pip install -e .
 ~~~
 
-The package installs the \`builder-upt\` command.
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install .
+builder-upt --version
+builder-upt-gui
+```
 
 ## Quick start
 
-Inspect the current host and available toolchains:
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install .
+builder-upt --version
+builder-upt-gui
+```
 
-~~~bash
-builder-upt doctor
-builder-upt inspect .
-~~~
+You can also run directly from the checkout:
 
-Create a starter manifest in a project directory:
+```sh
+python -m builder_upt.cli --version
+python desktop/builder_upt.py
+```
 
-~~~bash
-builder-upt init /path/to/project
-~~~
+## First project
 
-Review and edit \`builder-upt.json\` before planning. Inspect the deterministic plan:
+Inspect a project without running its build commands:
 
-~~~bash
-builder-upt plan /path/to/project
-~~~
+```sh
+builder-upt inspect ./path/to/project
+```
 
-Only after reviewing the manifest and every command, execute the plan with explicit confirmation:
+Create a starter manifest:
 
-~~~bash
-builder-upt build /path/to/project --yes
-~~~
+```sh
+builder-upt init ./path/to/project
+```
 
-Create a portable archive from a selected directory:
+Open `builder-upt.json` and review every target, maturity, command, expected artifact, and timeout. `partial` is the default maturity; starter manifests are not automatic authorization.
 
-~~~bash
-builder-upt package /path/to/output --output dist
-~~~
+Validate the deterministic plan:
 
-## Safety and execution model
+```sh
+builder-upt plan ./path/to/project
+```
 
-Builder-UPT does not silently infer permission to execute a build. Project manifests specify toolchains and argument arrays; the plan is shown before execution, and the build command requires \`--yes\`. Review every command and target maturity before confirming. Build tools still execute with the current user's operating-system permissions, so only run manifests you trust.
+Only then execute it:
 
-## Configuration
+```sh
+builder-upt build ./path/to/project --yes
+```
 
-Start from [builder-upt.example.json](builder-upt.example.json). The manifest describes project identity, version, targets, dependencies, toolchain names and argument arrays. Keep the manifest under version control when it is part of the project's reproducible build workflow.
+`--yes` is explicit consent to execute the commands in the reviewed manifest. The executor expands only `{project}` and `{output}` placeholders, runs without a shell, applies per-step timeouts, streams output, and writes `builder-upt-receipt.json` to the external cache. Failure receipts are written as well as success receipts. Declared output files are checked for existence and hashed after the build.
 
-## Desktop and packaging
+The GUI follows the same contract: select a project, initialize or load the manifest, select a target, validate the plan, then confirm the build.
 
-The desktop entry point is \`desktop/builder_upt.py\`. Packaging helpers for portable Windows and Unix archives are under \`packaging/\`. The optional \`freeze\` extra installs PyInstaller; it is not required for the standard CLI.
+## Manifest example
 
-## Development
+```json
+{
+  "schema": "builder-upt.project.v1",
+  "project_id": "sample-app",
+  "name": "Sample App",
+  "version": "1.2.0",
+  "targets": [
+    {
+      "target_id": "windows-x64",
+      "maturity": "partial",
+      "steps": [
+        {
+          "step_id": "configure",
+          "dependencies": [],
+          "toolchain": "cmake",
+          "argv": ["cmake", "-S", "{project}", "-B", "{output}", "-DCMAKE_BUILD_TYPE=Release"],
+          "timeout_seconds": 1800
+        },
+        {
+          "step_id": "compile",
+          "dependencies": ["configure"],
+          "toolchain": "cmake",
+          "argv": ["cmake", "--build", "{output}", "--config", "Release", "--parallel"],
+          "expected_artifacts": ["SampleApp.exe"],
+          "timeout_seconds": 3600
+        }
+      ]
+    }
+  ]
+}
+```
 
-~~~bash
-python -m pip install -e ".[test,freeze]"
+The target is eligible for normal execution only when its maturity is `verified` or `partial`. `experimental` targets are plan-blocked until explicitly promoted in the manifest. `{output}` resolves to a stable per-project cache directory; `{project}` resolves to the selected project root. Different project roots with the same folder name receive different cache directories.
+
+## Build and package this product
+
+Run checks:
+
+```sh
+python -m compileall -q builder_upt desktop packaging
 python -m pytest
-~~~
+builder-upt doctor
+```
 
-GitHub Actions runs Python 3.11, 3.12 and 3.13 on Ubuntu and Windows, including the test extra and wheel builds. This describes the CI matrix only; check the exact commit's checks for its result and do not infer that every external toolchain or desktop host has been validated.
+Build the included CMake integration example:
 
-## Contributing and license
+```sh
+builder-upt build examples --yes
+```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSE](LICENSE).
+Create a filtered portable package for another project (choose an output directory outside that project's source tree):
+
+```sh
+builder-upt package ./path/to/publishable-project --output ../release-output --name MyApp --version 1.2.0 --platform windows --arch x64
+```
+
+The ZIP contains `BUILDER-UPT-MANIFEST.json`, a per-file SHA-256 inventory. `SHA256SUMS.txt` is written beside the archive. Files under common VCS, cache, build, and dependency directories, environment files, credentials, and private-key formats are excluded. Inspect the resulting package: no generic packager can infer every application's proprietary or sensitive file conventions.
+
+## Standalone executables and Windows installer
+
+Install release tools:
+
+```sh
+python -m pip install -e ".[freeze]" pytest
+```
+
+On Windows x64, install Inno Setup 6 or 7 and run:
+
+```powershell
+.\packaging\build_windows_exe.ps1
+```
+
+Outputs:
+
+- `dist/Builder-UPT.exe` — native desktop application.
+- `dist/builder-upt.exe` — CLI.
+- `dist/Builder-UPT-Setup-1.1.0.exe` — per-user Windows installer with uninstall entry and Start Menu shortcut.
+- `dist/SHA256SUMS.txt` — hashes of the generated EXE/Setup files.
+
+To build the two executables without the Inno Setup installer, use `-SkipInstaller`. To skip tests for a local iteration only, use `-SkipTests`; tagged release automation never skips the tests.
+
+On Linux/macOS, PyInstaller builds are available from the platform-native release workflow. Windows `.exe` and Setup must be built on a Windows runner; they are not cross-compiled from Linux.
+
+## CI and release workflow
+
+- `.github/workflows/ci.yml` runs unit tests, compile checks, CLI smoke tests on Windows/Linux/macOS and Python 3.11–3.13, plus a real CMake integration build.
+- `.github/workflows/release.yml` runs on `v*` tags. Native runners build Windows EXE + Setup, Linux standalone binaries, and a macOS app bundle + CLI. The workflow uploads the artifacts and creates a **draft** GitHub Release for review.
+- A stable release should be published only after clean-machine installation checks and platform release evidence are reviewed.
+
+## Workbench experience
+
+[Build Workbench Experience v1](docs/BUILD_WORKBENCH_EXPERIENCE_V1.md) describes the project-first workspace, pipeline stages, execution evidence, artifact verification, and the native Tk interaction contract. The specification is intentionally aligned with the current manifest and executor behavior; it does not claim capabilities that have not been implemented.
+
+## Current support boundary
+
+**Implemented in this repository:** project detection, inventory, manifest validation, deterministic planning, direct-command local execution, timeouts, external per-project cache, streaming logs, failure/success receipts, expected-output verification, portable ZIP packaging, SHA-256 manifests, native GUI, CLI, PyInstaller/Windows installer build recipes, native runner release workflows, and Reaper source planner fixture.
+
+**Not implemented or not yet certified:** a compiler of its own; sandboxing arbitrary project code; automatic toolchain download; remote build agents; Authenticode signing; MSI/MSIX; macOS signing/notarization; Linux AppImage/DEB/RPM/Flatpak; Android/iOS/WASM/Docker publishing; package-manager submission; auto-update service; SBOM/provenance attestation. A recipe/workflow is not the same thing as a verified binary. These features must not be represented as completed until their native build and clean-install evidence exists.
+
+## Security and trust
+
+- Project inspection and plan creation do not execute build commands.
+- Build execution requires a separate explicit confirmation.
+- Shell launchers are rejected by default; commands are argument arrays.
+- Command sizes and execution times are bounded.
+- Common build caches are redirected to the per-user cache directory where supported by the toolchain.
+- Expected output paths are checked against absolute paths, traversal, and symlink escape.
+- Portable packaging omits common secrets, private keys, VCS data, and generated caches.
+
+A compiler or project's own build system may still modify files in the source checkout, invoke plugins, or execute arbitrary code. Review untrusted manifests and source code, and use disposable isolated workers for untrusted projects. See [SECURITY.md](SECURITY.md).
+
+## Project layout
+
+```text
+builder_upt/       Core package: discovery, manifest, planner, execution, packaging
+ desktop/          Native Tk desktop workbench
+ reaper-ops/       Original Reaper build graph and fixture
+ tests/             Unit and regression tests
+ examples/          CMake integration example + manifest
+ packaging/         PyInstaller, Inno Setup, and release scripts
+ docs/              Architecture, reconstruction, validation, release checklist
+ .github/           CI, native release workflow, issue/PR templates
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

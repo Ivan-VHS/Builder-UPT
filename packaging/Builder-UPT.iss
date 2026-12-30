@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 #define AppName "Builder-UPT"
 #define AppPublisher "Builder-UPT"
@@ -10,6 +10,7 @@ AppId={{D7F5C8A4-68B9-4E13-9E4C-5D63D29A7B10}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
+AppComments=Local project build and release workbench
 DefaultDirName={localappdata}\Programs\Builder-UPT
 DefaultGroupName={#AppName}
 PrivilegesRequired=lowest
@@ -21,6 +22,9 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\{#AppExeName}
+CloseApplications=yes
+RestartApplications=no
+UsePreviousAppDir=yes
 
 [Files]
 Source: "dist\Builder-UPT.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -31,7 +35,7 @@ Name: "{group}\Builder-UPT"; Filename: "{app}\{#AppExeName}"
 Name: "{autodesktop}\Builder-UPT"; Filename: "{app}\{#AppExeName}"; Tasks: desktopicon
 
 [Tasks]
-Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional icons:"
+Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Additional shortcuts:"
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "Launch Builder-UPT"; Flags: postinstall nowait skipifsilent
