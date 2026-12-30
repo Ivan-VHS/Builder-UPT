@@ -328,3 +328,18 @@ def test_json_schema_artifact_pattern_matches_windows_and_path_runtime_rules():
     ):
         assert pattern.match(invalid) is None, invalid
     assert pattern.match("release/application.bin")
+
+
+
+def test_manifest_loader_rejects_symbolic_link_files(tmp_path):
+    import pytest
+
+    target = tmp_path / "real.json"
+    target.write_text(json.dumps(valid()), encoding="utf-8")
+    link = tmp_path / "builder-upt.json"
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable")
+    with pytest.raises(ManifestError, match="non-symlink"):
+        load_manifest(link)
