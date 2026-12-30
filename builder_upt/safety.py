@@ -10,6 +10,8 @@ SHELL_NAMES = {"sh", "bash", "zsh", "cmd", "cmd.exe", "powershell", "pwsh", "fis
 def validate_command(argv: list[str] | tuple[str, ...], *, allow_shell: bool = False) -> None:
     if not argv or not all(isinstance(part, str) and part.strip() for part in argv):
         raise SafetyError("Command must be a non-empty argument vector")
+    if any("\x00" in part for part in argv):
+        raise SafetyError("Command arguments must not contain NUL bytes")
     command = argv[0].strip()
     executable = Path(command).name.lower()
     windows_executable = PureWindowsPath(command).name.lower()
@@ -47,7 +49,7 @@ def validate_relative_artifact(root: Path, relative: str) -> Path:
         or windows_raw.is_absolute()
         or windows_raw.drive
         or any(part in ("", ".", "..") for part in relative.split("/"))
-        or any(ord(character) < 32 for character in relative)
+        or any(ord(character) < 32 or ord(character) == 127 for character in relative)
     ):
         raise SafetyError(f"Artifact path must be a canonical relative path: {relative}")
     target = (root / raw).resolve()
