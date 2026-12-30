@@ -122,7 +122,7 @@ def test_repository_self_build_schema_documents_the_runtime_contract():
 
     assert schema["properties"]["schema"]["const"] == "builder-upt.project.v1"
     assert schema["properties"]["project_id"]["pattern"] == "^[a-z0-9][a-z0-9._-]*$"
-    assert schema["properties"]["name"]["pattern"] == "\\\\S"
+    assert schema["properties"]["name"]["pattern"] == "\\S"
     assert schema["properties"]["targets"]["items"]["properties"]["steps"]["items"]["required"] == [
         "step_id", "dependencies", "toolchain", "argv"
     ]
