@@ -7,26 +7,27 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from builder_upt.executor import _run_step
-from subprocess import TimeoutExpired
+from builder_upt.executor import _run_streaming
 
 
 class ProcessTreeCleanupTests(unittest.TestCase):
     def test_timeout_kills_the_direct_child(self) -> None:
         with TemporaryDirectory() as directory:
-            root = Path(directory)
-            source = root / "source"
-            source.mkdir()
-            with self.assertRaises(TimeoutExpired):
-                _run_step((sys.executable, "-c", "import time; time.sleep(30)"),
-                          source, os.environ.copy(), 1)
+            source = Path(directory)
+            outcome = _run_streaming(
+                [sys.executable, "-c", "import time; time.sleep(30)"],
+                cwd=source,
+                env=os.environ.copy(),
+                timeout=1,
+                log=None,
+            )
+            self.assertTrue(outcome["timed_out"])
+            self.assertNotEqual(outcome["exit_code"], 0)
 
     @unittest.skipUnless(os.name == "posix", "process-group descendant test uses POSIX sessions")
     def test_timeout_kills_descendant_processes(self) -> None:
         with TemporaryDirectory() as directory:
             root = Path(directory)
-            source = root / "source"
-            source.mkdir()
             marker = root / "descendant-survived.txt"
             child_code = (
                 "import pathlib,sys,time; time.sleep(3); "
@@ -37,9 +38,14 @@ class ProcessTreeCleanupTests(unittest.TestCase):
                 f"subprocess.Popen([sys.executable, '-c', {child_code!r}, sys.argv[1]]); "
                 "time.sleep(30)"
             )
-            with self.assertRaises(TimeoutExpired):
-                _run_step((sys.executable, "-c", parent_code, str(marker)),
-                          source, os.environ.copy(), 1)
+            outcome = _run_streaming(
+                [sys.executable, "-c", parent_code, str(marker)],
+                cwd=root,
+                env=os.environ.copy(),
+                timeout=1,
+                log=None,
+            )
+            self.assertTrue(outcome["timed_out"])
             time.sleep(3.2)
             self.assertFalse(marker.exists(), "descendant must not survive the timed-out build")
 
