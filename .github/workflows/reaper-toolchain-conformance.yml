@@ -35,12 +35,13 @@ jobs:
         run: python -m reaper --check tests/repository_fabric_v1.rpr
       - name: Execute Repository Fabric conformance
         run: python -m reaper ecosystem/Reaper/tests/repository_fabric_v1.rpr
-      - name: Check Builder-UPT Reaper integration plan
+      - name: Check Builder-UPT Reaper programs
+        working-directory: .
         run: |
-          if [ -f reaper-ops/main.rpr ]; then
-            python -m reaper --check reaper-ops/main.rpr
-          elif [ -f reaper-ops/README.md ]; then
-            echo "reaper-ops documentation exists; no guessed executable entrypoint"
-          else
-            echo "No reaper-ops main entrypoint found"
-          fi
+          python -m reaper --check reaper-ops/build_graph.rpr
+          python -m reaper --check reaper-ops/china_build_profile_v1.rpr
+      - name: Run Builder-UPT Reaper acceptance programs
+        working-directory: .
+        run: |
+          python -m reaper reaper-ops/test_build_graph.rpr
+          python -m reaper reaper-ops/test_china_build_profile_v1.rpr
