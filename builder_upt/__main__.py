@@ -1,6 +1,6 @@
-"""Launch the unified Builder-UPT desktop application or its CLI modes."""
+"""Run Builder-UPT through its single application entry point."""
 
-from .cli import main
+from .application import main
 
 if __name__ == "__main__":
     raise SystemExit(main())
