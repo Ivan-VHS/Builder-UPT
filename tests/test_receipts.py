@@ -99,5 +99,5 @@ def test_receipt_verifier_enforces_input_size_limit(tmp_path, monkeypatch):
     path = tmp_path / "builder-upt-receipt.json"
     path.write_text(" " * 17, encoding="utf-8")
     monkeypatch.setattr(receipts, "_MAX_RECEIPT_BYTES", 16)
-    with pytest.raises(BuildError, match="16 MiB size limit"):
+    with pytest.raises(BuildError, match="configured size limit"):
         verify_build_receipt(path)
