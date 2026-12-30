@@ -47,6 +47,18 @@
           {
             "context": "design-review-gate",
             "integration_id": 15368
+          },
+          {
+            "context": "Python 3.11 tests and wheel",
+            "integration_id": 15368
+          },
+          {
+            "context": "Python 3.12 tests and wheel",
+            "integration_id": 15368
+          },
+          {
+            "context": "Python 3.13 tests and wheel",
+            "integration_id": 15368
           }
         ],
         "strict_required_status_checks_policy": true
