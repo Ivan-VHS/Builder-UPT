@@ -758,15 +758,18 @@ class BuilderWorkbench(tk.Tk):
                     self.busy = False
                     self.cancel_button.configure(state="disabled")
                     self.target_selector.configure(state="readonly" if self.target_selector.cget("values") else "disabled")
-                    self.build_button.configure(state="normal" if self.plan else "disabled")
+                    # A failed or cancelled attempt cannot be replayed from stale
+                    # planning state. The user must validate a fresh plan first.
+                    self.plan = None
+                    self.build_button.configure(state="disabled")
                     cancelled = "cancelled" in str(value).casefold()
                     if cancelled:
-                        self.status_var.set("BUILD CANCELLED  /  PROCESS TREE STOPPED")
+                        self.status_var.set("BUILD CANCELLED  /  REVALIDATE PLAN BEFORE RETRY")
                         self.release_status.configure(text="CANCELLED", fg=ACCENT)
                     else:
-                        self.status_var.set("BUILD FAILED  /  SEE EXECUTION CONSOLE")
+                        self.status_var.set("BUILD FAILED  /  REVALIDATE PLAN BEFORE RETRY")
                         self.release_status.configure(text="BUILD FAILED", fg=RED)
-                    self._set_pipeline("BUILD", {"INSPECT", "PLAN", "REVIEW"})
+                    self._set_pipeline("BUILD", {"INSPECT"})
                     if self.project:
                         try:
                             output = safe_output_root(default_cache_root(), self.project.root)
