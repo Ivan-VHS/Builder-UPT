@@ -57,7 +57,8 @@ def _write_receipt(output_root: Path, receipt: dict[str, Any]) -> Path:
 
 
 def _run_streaming(argv: list[str], *, cwd: Path, env: dict[str, str], timeout: int,
-                   log: LogCallback | None) -> dict[str, Any]:
+                   log: LogCallback | None,
+                   cancel_event: threading.Event | None = None) -> dict[str, Any]:
     """Run a direct command, stream output live, and retain only a bounded tail."""
     started = time.monotonic()
     popen_options: dict[str, Any] = {}
@@ -89,6 +90,8 @@ def _run_streaming(argv: list[str], *, cwd: Path, env: dict[str, str], timeout: 
     tail_length = 0
     reader_done = False
     timed_out = False
+    cancelled = False
+    kill_deadline: float | None = None
     deadline = started + timeout
 
     def stop_process_tree(*, force: bool) -> None:
@@ -110,12 +113,22 @@ def _run_streaming(argv: list[str], *, cwd: Path, env: dict[str, str], timeout: 
                     pass
 
     while process.poll() is None or not reader_done:
-        # Include inherited stdout pipes in the deadline: a child may outlive its parent.
-        if not timed_out and time.monotonic() >= deadline and not reader_done:
+        # A child may close stdout and keep running, or outlive its parent while
+        # retaining the pipe. Both the process and reader participate in the deadline.
+        now = time.monotonic()
+        still_active = process.poll() is None or not reader_done
+        if not timed_out and not cancelled and now >= deadline and still_active:
             timed_out = True
+            kill_deadline = now + 2.0
             stop_process_tree(force=False)
-        if timed_out and time.monotonic() >= deadline + 2.0 and not reader_done:
+        elif (not timed_out and not cancelled and cancel_event is not None
+              and cancel_event.is_set() and still_active):
+            cancelled = True
+            kill_deadline = now + 2.0
+            stop_process_tree(force=False)
+        if kill_deadline is not None and now >= kill_deadline and still_active:
             stop_process_tree(force=True)
+            kill_deadline = None
         try:
             item = output_queue.get(timeout=0.05)
         except queue.Empty:
@@ -138,11 +151,12 @@ def _run_streaming(argv: list[str], *, cwd: Path, env: dict[str, str], timeout: 
         return_code = process.wait(timeout=2)
     reader.join(timeout=1)
     return {"exit_code": return_code, "duration_seconds": round(time.monotonic() - started, 3),
-            "output_tail": "\n".join(tail), "timed_out": timed_out}
+            "output_tail": "\n".join(tail), "timed_out": timed_out, "cancelled": cancelled}
 
 
 def run_plan(plan: BuildPlan, project: Path, *, output: Path | None = None,
-             confirm: bool = False, log: LogCallback | None = None) -> dict[str, Any]:
+             confirm: bool = False, log: LogCallback | None = None,
+             cancel_event: threading.Event | None = None) -> dict[str, Any]:
     """Execute a reviewed plan while owning the selected output cache exclusively."""
     if confirm is not True:
         raise SafetyError("Build execution requires explicit confirmation")
@@ -158,7 +172,7 @@ def run_plan(plan: BuildPlan, project: Path, *, output: Path | None = None,
     # A cache is a single-writer resource: concurrent GUI, CLI or MCP builds
     # must not interleave artifacts or overwrite each other's receipts.
     with exclusive_file_lock(output_root / ".builder-upt.lock"):
-        return _run_plan_locked(plan, project_root, output_root, log=log)
+        return _run_plan_locked(plan, project_root, output_root, log=log, cancel_event=cancel_event)
 
 
 def _run_plan_locked(
@@ -167,6 +181,7 @@ def _run_plan_locked(
     output_root: Path,
     *,
     log: LogCallback | None = None,
+    cancel_event: threading.Event | None = None,
 ) -> dict[str, Any]:
     """Run a plan after its external output directory has been exclusively locked."""
     cache_directories = (
@@ -177,6 +192,9 @@ def _run_plan_locked(
         (output_root / cache_name).mkdir(parents=True, exist_ok=True)
 
     # Validate declared output paths before any command is allowed to run.
+    if cancel_event is not None and cancel_event.is_set():
+        fail("Build cancelled before artifact verification", status="cancelled")
+
     for step in plan.ordered_steps:
         for relative in step.expected_artifacts:
             validate_relative_artifact(output_root, relative)
@@ -188,13 +206,13 @@ def _run_plan_locked(
     build_env["BUILDER_UPT_OUTPUT_DIR"] = str(output_root)
     build_env["BUILDER_UPT_PROJECT_DIR"] = str(project_root)
 
-    def fail(message: str, *, cause: Exception | None = None) -> None:
+    def fail(message: str, *, cause: Exception | None = None, status: str = "failed") -> None:
         receipt = {
             "schema": "builder-upt.build-receipt.v1", "project_id": plan.project_id,
             "target_id": plan.target_id, "plan_schema": plan.schema,
             "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
             "output_directory": str(output_root), "steps": events, "artifacts": artifacts,
-            "status": "failed", "error": message,
+            "status": status, "error": message,
         }
         _write_receipt(output_root, receipt)
         error = BuildError(message, details={"events": events, "receipt": str(output_root / "builder-upt-receipt.json")})
@@ -203,6 +221,9 @@ def _run_plan_locked(
         raise error
 
     for step in plan.ordered_steps:
+        if cancel_event is not None and cancel_event.is_set():
+            events.append({"step_id": step.step_id, "status": "cancelled", "exit_code": None})
+            fail(f"Build cancelled before step {step.step_id}", status="cancelled")
         argv = _expand_args(step.argv, project_root, output_root)
         validate_command(argv)
         line = "$ " + " ".join(argv)
@@ -210,15 +231,22 @@ def _run_plan_locked(
             log(line)
         try:
             outcome = _run_streaming(argv, cwd=project_root, env=build_env,
-                                     timeout=step.timeout_seconds, log=log)
+                                     timeout=step.timeout_seconds, log=log,
+                                     cancel_event=cancel_event)
         except BuildError as exc:
             events.append({"step_id": step.step_id, "status": "launch_error", "error": str(exc)})
             fail(f"Cannot launch {step.step_id}: {exc}", cause=exc)
-        event = {"step_id": step.step_id,
-                 "status": "timeout" if outcome["timed_out"] else ("success" if outcome["exit_code"] == 0 else "failed"),
+        event_status = (
+            "cancelled" if outcome["cancelled"] else
+            "timeout" if outcome["timed_out"] else
+            "success" if outcome["exit_code"] == 0 else "failed"
+        )
+        event = {"step_id": step.step_id, "status": event_status,
                  "exit_code": outcome["exit_code"], "duration_seconds": outcome["duration_seconds"],
                  "output_tail": outcome["output_tail"]}
         events.append(event)
+        if outcome["cancelled"]:
+            fail(f"Build cancelled during step {step.step_id}", status="cancelled")
         if outcome["timed_out"]:
             fail(f"Step {step.step_id} timed out after {step.timeout_seconds} seconds")
         if outcome["exit_code"] != 0:
