@@ -21,12 +21,12 @@
     "name": {
       "type": "string",
       "minLength": 1,
-      "pattern": "\\\\S"
+      "pattern": "\\S"
     },
     "version": {
       "type": "string",
       "minLength": 1,
-      "pattern": "\\\\S"
+      "pattern": "\\S"
     },
     "description": {
       "type": "string"
@@ -45,7 +45,7 @@
           "target_id": {
             "type": "string",
             "minLength": 1,
-            "pattern": "\\\\S"
+            "pattern": "\\S"
           },
           "maturity": {
             "enum": [
@@ -71,19 +71,19 @@
                 "step_id": {
                   "type": "string",
                   "minLength": 1,
-                  "pattern": "\\\\S"
+                  "pattern": "\\S"
                 },
                 "dependencies": {
                   "type": "array",
                   "items": {
                     "type": "string",
-                    "pattern": "\\\\S"
+                    "pattern": "\\S"
                   }
                 },
                 "toolchain": {
                   "type": "string",
                   "minLength": 1,
-                  "pattern": "\\\\S"
+                  "pattern": "\\S"
                 },
                 "argv": {
                   "type": "array",
@@ -91,7 +91,7 @@
                   "items": {
                     "type": "string",
                     "minLength": 1,
-                    "pattern": "\\\\S"
+                    "pattern": "\\S"
                   }
                 },
                 "expected_artifacts": {
@@ -99,7 +99,7 @@
                   "items": {
                     "type": "string",
                     "minLength": 1,
-                    "pattern": "\\\\S"
+                    "pattern": "\\S"
                   }
                 },
                 "timeout_seconds": {

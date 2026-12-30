@@ -71,7 +71,9 @@ def validate_manifest(data: Any) -> None:
             argv = step.get("argv")
             if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x.strip() for x in argv):
                 raise ManifestError(f"Step {sid} must have a non-empty argv string array")
-            dependencies = step.get("dependencies", [])
+            if "dependencies" not in step:
+                raise ManifestError(f"Step {sid} must declare dependencies explicitly, even when empty")
+            dependencies = step["dependencies"]
             if not isinstance(dependencies, list) or not all(isinstance(x, str) and x.strip() for x in dependencies):
                 raise ManifestError(f"Step {sid} dependencies must be a string array")
             artifacts = step.get("expected_artifacts", [])
