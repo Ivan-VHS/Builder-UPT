@@ -29,7 +29,7 @@ Generate the Base64 value locally in PowerShell:
 
 Paste the output into GitHub repository **Settings → Secrets and variables → Actions**. Never commit the PFX, its password, or a private key to Git. Use the same validated publisher identity consistently for the Windows products that share one publisher identity. Prefer a protected GitHub Environment with required reviewers for production signing.
 
-The script `.github/scripts/sign_windows_artifacts.ps1` runs only on Windows release runners. It writes the PFX to a temporary file outside the checkout, checks the certificate validity period and Code Signing EKU, signs the supplied PE files with SHA-256 and an RFC 3161 timestamp, verifies the result with SignTool and Windows Authenticode APIs, and removes the temporary PFX. If the two secrets are not configured, signing is explicitly reported as skipped; the release remains unsigned and must not be described as signed.
+The script `.github/scripts/sign_windows_artifacts.ps1` runs only on Windows release runners. It writes the PFX to a temporary file outside the checkout, checks the certificate validity period and Code Signing EKU, imports the identity into the temporary current-user certificate store, signs the supplied PE files with SHA-256 and an RFC 3161 timestamp, verifies the result with SignTool and Windows Authenticode APIs, then removes the temporary certificate and PFX. The PFX password is not passed to SignTool. If the two secrets are not configured, signing is explicitly reported as skipped; the release remains unsigned and must not be described as signed.
 
 ## Verify a downloaded release
 
