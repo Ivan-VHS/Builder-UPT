@@ -98,11 +98,10 @@ def clean_environment(
 
 
 def safe_output_root(cache_root: Path, project: Path, explicit: Path | None = None) -> Path:
-    base = (
-        (explicit or (cache_root / "Builder-UPT" / "builds" / project.name))
-        .expanduser()
-        .resolve()
-    )
+    candidate = (explicit or (cache_root / "Builder-UPT" / "builds" / project.name)).expanduser()
+    if candidate.is_symlink():
+        raise SafetyError("Build output root must not be a symbolic link")
+    base = candidate.resolve()
     project_root = project.resolve()
     if (
         base == project_root
