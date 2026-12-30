@@ -29,3 +29,111 @@ def test_package_cannot_be_created_inside_source_tree(tmp_path):
     (source / "app.txt").write_text("ok", encoding="utf-8")
     with pytest.raises(PackageError, match="outside the source tree"):
         create_portable_zip(source, source / "dist" / "app.zip")
+
+
+
+def test_package_creation_verifies_full_inventory_and_recursive_checksums(tmp_path):
+    source = tmp_path / "src"
+    (source / "nested").mkdir(parents=True)
+    (source / "app.txt").write_text("hello", encoding="utf-8")
+    (source / "nested" / "asset.dat").write_bytes(b"\\x00\\x01\\x02")
+    destination = tmp_path / "release" / "app.zip"
+
+    create_portable_zip(source, destination, version="2.0.0")
+    archive_report = verify_portable_zip(destination)
+    assert archive_report["valid"] is True
+    assert archive_report["files"] == 2
+
+    checksum_file = write_checksums(destination.parent)
+    assert checksum_file.is_file()
+    checksum_report = verify_checksums(destination.parent)
+    assert checksum_report["valid"] is True
+    assert checksum_report["files"] == 1
+
+    (destination.parent / "nested").mkdir()
+    (destination.parent / "nested" / "metadata.txt").write_text(
+        "nested checksum input", encoding="utf-8"
+    )
+    write_checksums(destination.parent)
+    assert verify_checksums(destination.parent)["files"] == 2
+
+    (destination.parent / "nested" / "metadata.txt").write_text(
+        "changed after sealing", encoding="utf-8"
+    )
+    import pytest
+    from builder_upt.errors import PackageError
+    with pytest.raises(PackageError, match="SHA-256 mismatch"):
+        verify_checksums(destination.parent)
+
+
+def test_reproducible_package_has_identical_sha256_for_same_inputs(tmp_path):
+    source = tmp_path / "src"
+    (source / "nested").mkdir(parents=True)
+    (source / "app.txt").write_text("reproducible", encoding="utf-8")
+    (source / "nested" / "data.bin").write_bytes(bytes(range(256)))
+
+    first = create_portable_zip(
+        source,
+        tmp_path / "one.zip",
+        product_name="Demo",
+        version="1.0.0",
+        platform="linux",
+        arch="x64",
+        reproducible=True,
+    )
+    second = create_portable_zip(
+        source,
+        tmp_path / "two.zip",
+        product_name="Demo",
+        version="1.0.0",
+        platform="linux",
+        arch="x64",
+        reproducible=True,
+    )
+    assert first["sha256"] == second["sha256"]
+    assert first["reproducible"] is True
+    assert "created_at" not in first["manifest"]
+
+
+def test_archive_verifier_rejects_unsafe_and_case_colliding_names(tmp_path):
+    import pytest
+    from builder_upt.errors import PackageError
+
+    manifest = {
+        "schema": "builder-upt.package-manifest.v1",
+        "name": "Demo",
+        "version": "1.0",
+        "platform": "linux",
+        "architecture": "x64",
+        "created_at": "2026-01-01T00:00:00+00:00",
+        "files": [],
+    }
+    unsafe = tmp_path / "unsafe.zip"
+    with zipfile.ZipFile(unsafe, "w") as archive:
+        archive.writestr("../outside.txt", b"outside")
+        archive.writestr("BUILDER-UPT-MANIFEST.json", json.dumps(manifest))
+    with pytest.raises(PackageError, match="unsafe ZIP path"):
+        verify_portable_zip(unsafe)
+
+    collision = tmp_path / "case-collision.zip"
+    with zipfile.ZipFile(collision, "w") as archive:
+        archive.writestr("App.bin", b"a")
+        archive.writestr("app.BIN", b"b")
+        archive.writestr("BUILDER-UPT-MANIFEST.json", json.dumps(manifest))
+    with pytest.raises(PackageError, match="case-colliding"):
+        verify_portable_zip(collision)
+
+
+def test_package_file_count_limit_is_enforced(tmp_path, monkeypatch):
+    import pytest
+    import builder_upt.packaging as packaging
+    from builder_upt.errors import PackageError
+
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "a.bin").write_bytes(b"a")
+    (source / "b.bin").write_bytes(b"b")
+    monkeypatch.setattr(packaging, "MAX_PACKAGE_FILES", 1)
+    with pytest.raises(PackageError, match="file limit"):
+        create_portable_zip(source, tmp_path / "release.zip")
+    assert not (tmp_path / "release.zip").exists()
