@@ -123,25 +123,3 @@ def validate_manifest(data: Any) -> None:
             timeout = step.get("timeout_seconds", 1800)
             if type(timeout) is not int or not 1 <= timeout <= 86400:
                 raise ManifestError(f"Invalid timeout for step {step_id}")
-
-
-            step_id = step.get("step_id")
-            if not _is_non_empty_string(step_id) or step_id in step_ids:
-                raise ManifestError(f"Step IDs must be non-empty and unique in target {target_id}")
-            step_ids.add(step_id)
-
-            argv = step.get("argv")
-            if not isinstance(argv, list) or not argv or not all(_is_non_empty_string(item) for item in argv):
-                raise ManifestError(f"Step {step_id} must have a non-empty argv string array")
-
-            dependencies = step.get("dependencies", [])
-            if not isinstance(dependencies, list) or not all(_is_non_empty_string(item) for item in dependencies):
-                raise ManifestError(f"Step {step_id} dependencies must be a non-empty string array")
-
-            artifacts = step.get("expected_artifacts", [])
-            if not isinstance(artifacts, list) or not all(_is_non_empty_string(item) for item in artifacts):
-                raise ManifestError(f"Step {step_id} expected_artifacts must be a string array")
-
-            timeout = step.get("timeout_seconds", 1800)
-            if isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 86400:
-                raise ManifestError(f"Invalid timeout for step {step_id}")
