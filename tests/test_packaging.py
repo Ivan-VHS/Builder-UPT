@@ -76,6 +76,6 @@ def test_portable_package_rejects_invalid_dll_payload(tmp_path):
 
     source = tmp_path / "src"
     source.mkdir()
-    (source / "plugin.dll").write_bytes(b"not a PE image")
+    (source / "plugin.dll").write_bytes(bytes(64))
     with pytest.raises(PackageError, match="DOS MZ"):
         create_portable_zip(source, tmp_path / "release" / "app.zip")
