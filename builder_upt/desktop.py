@@ -1,7 +1,5 @@
 """Builder-UPT native desktop workbench. Built with Python's Tk toolkit."""
 from __future__ import annotations
-import contextlib
-import io
 import json
 import queue
 import sys
@@ -11,7 +9,6 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from builder_upt.detect import detect_project, inventory
-from builder_upt.cli import main as cli_main
 from builder_upt.errors import BuilderError
 from builder_upt.executor import run_plan
 from builder_upt.manifest import load_manifest
