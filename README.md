@@ -86,3 +86,7 @@ GitHub Actions runs Python 3.11, 3.12 and 3.13 on Ubuntu and Windows, including 
 ## Contributing and license
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSE](LICENSE).
+
+## ChatGPT/Codex MCP integration
+
+Builder-UPT exposes a local, dependency-free MCP server for toolchain diagnostics, project inspection, deterministic planning, confirmed builds and confirmed packaging. It uses the existing manifest and executor; it does not expose arbitrary shell commands. Configure builder-upt-mcp in an MCP-enabled local host and restrict BUILDER_UPT_ALLOWED_ROOTS to your workspace. See [the integration guide](docs/CHATGPT_INTEGRATION.md).
