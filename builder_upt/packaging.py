@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import stat
 import zipfile
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -150,6 +151,12 @@ def _checksum_files(directory: Path) -> list[tuple[str, Path]]:
 
 def create_portable_zip(source: Path, destination: Path, *, product_name: str | None = None,
                         version: str = "0.0.0", platform: str = "unknown", arch: str = "unknown") -> dict[str, Any]:
+    """Create a portable archive with stable ZIP metadata and a content manifest.
+
+    ZIP timestamps are normalized to the DOS epoch and file ordering is stable.
+    This makes identical source bytes and metadata produce identical archive
+    bytes in the same supported Python/zlib environment.
+    """
     try:
         source_root = source.expanduser().resolve(strict=True)
     except OSError as exc:
@@ -165,24 +172,51 @@ def create_portable_zip(source: Path, destination: Path, *, product_name: str | 
         raise PackageError("Package archive must be written outside the source tree")
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(target.name + ".tmp")
-    manifest_files = []
+    manifest_files: list[dict[str, Any]] = []
     package_manifest = {
-        "schema": "builder-upt.package-manifest.v1", "name": product_name or source_root.name,
-        "version": version, "platform": platform, "architecture": arch,
-        "created_at": datetime.now(timezone.utc).isoformat(), "files": manifest_files,
+        "schema": "builder-upt.package-manifest.v1",
+        "name": product_name or source_root.name,
+        "version": version,
+        "platform": platform,
+        "architecture": arch,
+        "files": manifest_files,
     }
+
+    def archive_info(name: str, mode: int = 0o644) -> zipfile.ZipInfo:
+        info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.create_system = 3
+        info.external_attr = (stat.S_IFREG | (mode & 0o777)) << 16
+        info.flag_bits |= 0x800
+        return info
+
     try:
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
             for path in files:
                 relative = path.relative_to(source_root).as_posix()
-                archive.write(path, relative)
-                manifest_files.append({"path": relative, "size": path.stat().st_size, "sha256": sha256_file(path)})
-            archive.writestr("BUILDER-UPT-MANIFEST.json", json.dumps(package_manifest, indent=2, ensure_ascii=False) + "\n")
-        # Re-open before replacement so a truncated archive never replaces a valid prior package.
-        with zipfile.ZipFile(temporary, "r") as archive:
-            bad_member = archive.testzip()
-            if bad_member:
-                raise PackageError(f"ZIP verification failed at {bad_member}")
+                file_stat = path.stat()
+                digest = hashlib.sha256()
+                size = 0
+                with path.open("rb") as source_stream, archive.open(
+                    archive_info(relative, stat.S_IMODE(file_stat.st_mode)), "w", force_zip64=True
+                ) as archive_stream:
+                    for chunk in iter(lambda: source_stream.read(1024 * 1024), b""):
+                        archive_stream.write(chunk)
+                        digest.update(chunk)
+                        size += len(chunk)
+                manifest_files.append({
+                    "path": relative,
+                    "size": size,
+                    "sha256": digest.hexdigest(),
+                })
+
+            archive.writestr(
+                archive_info("BUILDER-UPT-MANIFEST.json"),
+                json.dumps(package_manifest, indent=2, ensure_ascii=False) + "\n",
+            )
+
+        # Validate membership, paths, sizes and digests before replacing a valid prior archive.
+        verify_portable_zip(temporary)
         os.replace(temporary, target)
     except (OSError, zipfile.BadZipFile) as exc:
         temporary.unlink(missing_ok=True)
@@ -191,19 +225,70 @@ def create_portable_zip(source: Path, destination: Path, *, product_name: str | 
         temporary.unlink(missing_ok=True)
         raise
 
-    return {"path": str(target), "size": target.stat().st_size, "sha256": sha256_file(target),
-            "files": len(files), "manifest": package_manifest}
+    return {
+        "path": str(target),
+        "size": target.stat().st_size,
+        "sha256": sha256_file(target),
+        "files": len(files),
+        "manifest": package_manifest,
+    }
 
 
 def write_checksums(directory: Path) -> Path:
+    """Write a deterministic recursive SHA-256 inventory for regular files."""
     if not directory.exists() or not directory.is_dir():
         raise PackageError(f"Checksum directory does not exist: {directory}")
-    rows = []
-    for path in sorted(directory.iterdir()):
-        if path.is_file() and path.name != "SHA256SUMS.txt" and not path.name.endswith(".tmp"):
-            rows.append(f"{sha256_file(path)}  {path.name}")
+    rows = [
+        f"{sha256_file(path)}  {relative}"
+        for relative, path in _checksum_files(directory)
+    ]
     target = directory / "SHA256SUMS.txt"
     temporary = target.with_name(target.name + ".tmp")
     temporary.write_text("\n".join(rows) + ("\n" if rows else ""), encoding="utf-8")
     os.replace(temporary, target)
     return target
+
+
+def verify_checksums(directory: Path) -> dict[str, Any]:
+    """Verify the exact recursive file inventory and each SHA-256 entry."""
+    try:
+        root = directory.expanduser().resolve(strict=True)
+    except OSError as exc:
+        raise PackageError(f"Checksum directory is not accessible: {exc}") from exc
+    if not root.is_dir():
+        raise PackageError("Checksum source must be a directory")
+
+    manifest_path = root / "SHA256SUMS.txt"
+    try:
+        lines = manifest_path.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        raise PackageError(f"Checksum manifest is missing or unreadable: {exc}") from exc
+
+    declared: dict[str, str] = {}
+    for line_number, line in enumerate(lines, start=1):
+        if not line:
+            continue
+        digest, separator, relative = line.partition("  ")
+        if not separator or len(digest) != 64 or any(ch not in "0123456789abcdef" for ch in digest):
+            raise PackageError(f"Invalid checksum record at line {line_number}")
+        if not _safe_archive_path(relative):
+            raise PackageError(f"Unsafe checksum path at line {line_number}: {relative!r}")
+        if relative in declared:
+            raise PackageError(f"Duplicate checksum path: {relative}")
+        declared[relative] = digest
+
+    actual_files = _checksum_files(root)
+    actual = {relative: path for relative, path in actual_files}
+    if set(declared) != set(actual):
+        missing = sorted(set(actual) - set(declared))
+        extra = sorted(set(declared) - set(actual))
+        raise PackageError(f"Checksum inventory mismatch; missing={missing}, extra={extra}")
+
+    verified_bytes = 0
+    for relative, path in actual_files:
+        size = path.stat().st_size
+        if sha256_file(path) != declared[relative]:
+            raise PackageError(f"Checksum mismatch: {relative}")
+        verified_bytes += size
+
+    return {"valid": True, "files": len(actual_files), "bytes": verified_bytes}
