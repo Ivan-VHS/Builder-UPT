@@ -108,7 +108,7 @@ The generic filter excludes common credential/private-key formats and caches, bu
 
 ## Runtime cache isolation
 
-The default cache key combines a sanitized project directory name with a hash of its resolved absolute path, preventing collisions between two `app/` directories. CMake receives `{output}`; Cargo, Python, Go, npm, pip, NuGet and Maven caches are redirected where supported. Cache redirection does not stop custom scripts from mutating the checkout.
+The default cache key combines a sanitized project directory name with a hash of its resolved absolute path, preventing collisions between two `app/` directories. Each target receives its own `target-{target_id}` output/cache directory below that project root, so Linux and Windows target outputs do not overwrite each other. An explicitly shared custom output remains serialized by the output lock. CMake receives `{output}`; Cargo, Python, Go, npm, pip, NuGet and Maven caches are redirected where supported. Cache redirection does not stop custom scripts from mutating the checkout.
 
 ## Stable error families
 
