@@ -290,3 +290,21 @@ def test_streaming_output_redacts_secrets_before_log_callbacks(tmp_path):
     output = "\\n".join(logged)
     assert "ghp_" not in output
     assert "[REDACTED]" in output
+
+
+
+def test_executor_rejects_excessive_artifact_declarations_before_output_creation(tmp_path):
+    source = tmp_path / "src"
+    source.mkdir()
+    output = tmp_path / "cache"
+    expected = tuple(f"artifact-{index}.bin" for index in range(20_001))
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1",
+        "demo",
+        "test",
+        "verified",
+        (BuildStep("build", (), "python", ("python", "--version"), expected),),
+    )
+    with pytest.raises(SafetyError, match="20,000-artifact"):
+        run_plan(plan, source, output=output, confirm=True)
+    assert not output.exists()
