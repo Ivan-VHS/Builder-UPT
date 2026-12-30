@@ -99,3 +99,56 @@ def test_streaming_build_logs_command_output(tmp_path):
     ))
     run_plan(plan, source, output=output, confirm=True, log=logged.append)
     assert "live-output" in logged
+
+
+def test_concurrent_builds_cannot_share_the_same_output_cache(tmp_path, monkeypatch):
+    import threading
+    import builder_upt.executor as executor
+
+    source = tmp_path / "src"
+    source.mkdir()
+    output = tmp_path / "cache"
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1",
+        "demo",
+        "test",
+        "verified",
+        (BuildStep("slow", (), "python", ("python", "--version")),),
+    )
+    entered = threading.Event()
+    release = threading.Event()
+    first_errors = []
+
+    def blocking_command(*args, **kwargs):
+        entered.set()
+        if not release.wait(timeout=5):
+            raise AssertionError("test did not release the first build")
+        return {
+            "exit_code": 0,
+            "duration_seconds": 0.01,
+            "output_tail": "finished",
+            "timed_out": False,
+        }
+
+    monkeypatch.setattr(executor, "_run_streaming", blocking_command)
+
+    def first_build():
+        try:
+            executor.run_plan(plan, source, output=output, confirm=True)
+        except Exception as exc:  # surfaced in the main test thread below
+            first_errors.append(exc)
+
+    worker = threading.Thread(target=first_build, daemon=True)
+    worker.start()
+    assert entered.wait(timeout=3)
+
+    try:
+        with pytest.raises(SafetyError, match="already locked"):
+            executor.run_plan(plan, source, output=output, confirm=True)
+    finally:
+        release.set()
+        worker.join(timeout=5)
+
+    assert not worker.is_alive()
+    assert first_errors == []
+    assert (output / "builder-upt-receipt.json").is_file()
