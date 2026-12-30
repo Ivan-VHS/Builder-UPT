@@ -88,3 +88,11 @@ def test_console_output_is_bounded_and_application_uses_native_tk() -> None:
     assert "150_000" in append
     assert "import tkinter as tk" in source
     assert "from tkinter import" in source
+
+
+def test_failed_or_cancelled_build_requires_fresh_plan_before_retry() -> None:
+    source = _source(DESKTOP)
+    poll = _method(source, "_poll")
+    assert "self.plan = None" in poll
+    assert 'self.build_button.configure(state="disabled")' in poll
+    assert "REVALIDATE PLAN BEFORE RETRY" in poll
