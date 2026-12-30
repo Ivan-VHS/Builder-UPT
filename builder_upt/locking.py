@@ -27,7 +27,12 @@ def exclusive_file_lock(path: Path) -> Iterator[None]:
         flags |= os.O_BINARY
 
     try:
+        if path.is_symlink():
+            raise SafetyError(f"Build lock must not be a symbolic link: {path}")
         descriptor = os.open(path, flags, 0o600)
+        if path.is_symlink():
+            os.close(descriptor)
+            raise SafetyError(f"Build lock was replaced by a symbolic link: {path}")
         metadata = os.fstat(descriptor)
         if not stat.S_ISREG(metadata.st_mode):
             os.close(descriptor)
