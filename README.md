@@ -210,6 +210,7 @@ builder_upt/       Core package: discovery, manifest, planner, execution, packag
 
 MIT. See [LICENSE](LICENSE).
 
-## Visual help and quick reference
 
-Open the [Visual Help Atlas](VISUAL_HELP_ATLAS.md) for a compact project overview, the relevant visual reference or screenshot, a workflow diagram, first steps, and troubleshooting links.
+## ChatGPT/Codex MCP integration
+
+Builder-UPT exposes a local, dependency-free MCP server for toolchain diagnostics, project inspection, deterministic planning, confirmed builds and confirmed packaging. It uses the existing manifest and executor; it does not expose arbitrary shell commands. Configure builder-upt-mcp in an MCP-enabled local host and restrict BUILDER_UPT_ALLOWED_ROOTS to your workspace. See [the integration guide](docs/CHATGPT_INTEGRATION.md).

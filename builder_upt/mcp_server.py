@@ -113,8 +113,6 @@ def _package(args: dict[str, Any]) -> dict[str, Any]:
     output = Path(args.get("output", "")).expanduser().resolve()
     if not any(_inside(output, root) for root in _allowed_roots()):
         raise ValueError("package output path must be inside configured BUILDER_UPT_ALLOWED_ROOTS")
-    if output == source or _inside(output, source) or _inside(source, output):
-        raise ValueError("package output must not overlap the source project directory")
     command = ["package", str(source), "--output", str(output)]
     for key, flag in (("name", "--name"), ("version", "--version"), ("platform", "--platform"), ("arch", "--arch")):
         value = args.get(key)

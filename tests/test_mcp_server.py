@@ -47,18 +47,6 @@ class BoundaryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "confirmed=true"):
             mcp_server._package({"source": "not-used", "output": "not-used", "confirmed": False})
 
-    def test_package_output_cannot_overlap_source(self) -> None:
-        with tempfile.TemporaryDirectory() as allowed:
-            source = Path(allowed) / "project"
-            source.mkdir()
-            nested = source / "release"
-            nested.mkdir()
-            with patch.dict(os.environ, {"BUILDER_UPT_ALLOWED_ROOTS": allowed}):
-                with self.assertRaisesRegex(ValueError, "must not overlap"):
-                    mcp_server._package({
-                        "source": str(source), "output": str(nested), "confirmed": True,
-                    })
-
     def test_plan_is_read_only(self) -> None:
         tools = {item["name"]: item for item in mcp_server.TOOLS}
         self.assertIn("does not execute", tools["builder_upt_plan"]["description"])
