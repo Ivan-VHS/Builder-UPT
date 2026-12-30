@@ -26,6 +26,21 @@ class ApplicationEntrypointTests(unittest.TestCase):
         self.assertEqual(main(["gui", "--unsafe"]), 2)
 
 
+
+    def test_gui_module_is_only_a_compatibility_alias(self) -> None:
+        from builder_upt.desktop import BuilderWorkbench as canonical
+        from builder_upt.gui import BuilderWorkbench as compatibility
+
+        self.assertIs(compatibility, canonical)
+
+    def test_legacy_gui_console_entrypoint_routes_to_application(self) -> None:
+        from desktop import builder_upt as legacy
+
+        with patch("desktop.builder_upt.application_main", return_value=0) as launch:
+            self.assertEqual(legacy.main(), 0)
+        launch.assert_called_once_with(["gui"])
+
+
 if __name__ == "__main__":
     unittest.main()
 
