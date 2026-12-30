@@ -40,12 +40,23 @@ jobs:
           cache: pip
       - name: Install test and build tools
         run: python -m pip install --upgrade pip pytest build "setuptools>=69" wheel ".[test]"
+      - name: Smoke-test installed CLI
+        run: |
+          builder-upt --version
+          builder-upt doctor
       - name: Compile application and tests
         run: python -m compileall -q builder_upt desktop tests
       - name: Run tests
         run: python -m pytest
       - name: Build wheel without resolving runtime dependencies
         run: python -m build --wheel --no-isolation
+      - name: Upload distributable wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: builder-upt-${{ runner.os }}-py${{ matrix.python-version }}
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 14
 
   test-windows:
     name: Windows Python ${{ matrix.python-version }} tests and wheel
@@ -73,9 +84,20 @@ jobs:
           cache: pip
       - name: Install test and build tools
         run: python -m pip install --upgrade pip pytest build "setuptools>=69" wheel ".[test]"
+      - name: Smoke-test installed CLI
+        run: |
+          builder-upt --version
+          builder-upt doctor
       - name: Compile application and tests
         run: python -m compileall -q builder_upt desktop tests
       - name: Run tests
         run: python -m pytest
       - name: Build wheel without resolving runtime dependencies
         run: python -m build --wheel --no-isolation
+      - name: Upload distributable wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: builder-upt-${{ runner.os }}-py${{ matrix.python-version }}
+          path: dist/*.whl
+          if-no-files-found: error
+          retention-days: 14
