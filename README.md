@@ -224,3 +224,11 @@ Builder-UPT exposes a local, dependency-free MCP server for toolchain diagnostic
 ## Product visibility and build adoption
 
 See the [Builder-UPT SEO, Google visibility, SERM, SMM, CRM and ROI playbook](docs/GROWTH_VISIBILITY_PLAYBOOK_2026.md), [offline HTML visibility audit](growth/search_visibility_audit.py) and [Google Sheets measurement workbook](growth/google_sheets_dashboard.gs). The guide preserves local execution, explicit approval and artifact-verification boundaries.
+
+ 
+## Repository engineering map
+
+- [Engineering completeness profile](repository-completeness.v1.json)
+- [Repository engineering guide](docs/REPOSITORY_ENGINEERING_COMPLETENESS_V1.md)
+- [Continuity Doctrine](docs/CONTINUITY_DOCTRINE_V1.md)
+- [Continuity Evidence Ledger](docs/CONTINUITY_EVIDENCE_LEDGER_V1.json)
