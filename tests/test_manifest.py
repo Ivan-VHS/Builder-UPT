@@ -172,3 +172,122 @@ def test_dependencies_must_be_declared_even_when_empty():
     del value["targets"][0]["steps"][0]["dependencies"]
     with pytest.raises(ManifestError, match="must declare dependencies"):
         validate_manifest(value)
+
+
+
+def test_manifest_rejects_duplicate_json_object_keys(tmp_path):
+    raw = '{"schema":"builder-upt.project.v1","schema":"builder-upt.project.v1"}'
+    path = tmp_path / "builder-upt.json"
+    path.write_text(raw, encoding="utf-8")
+    with pytest.raises(ManifestError, match="Duplicate JSON object key"):
+        load_manifest(path)
+
+
+def test_manifest_rejects_non_standard_nan_and_infinity(tmp_path):
+    raw = json.dumps(valid()).replace('"version": "1.0.0"', '"version": NaN')
+    path = tmp_path / "builder-upt.json"
+    path.write_text(raw, encoding="utf-8")
+    with pytest.raises(ManifestError, match="Non-standard JSON"):
+        load_manifest(path)
+
+
+def test_manifest_size_limit_is_checked_before_json_parsing(tmp_path, monkeypatch):
+    import builder_upt.manifest as manifest_module
+
+    monkeypatch.setattr(manifest_module, "MAX_MANIFEST_BYTES", 16)
+    path = tmp_path / "builder-upt.json"
+    path.write_text(" " * 17, encoding="utf-8")
+    with pytest.raises(ManifestError, match="size limit"):
+        load_manifest(path)
+
+
+@pytest.mark.parametrize(
+    "artifact",
+    [
+        "../outside.bin",
+        "/absolute.bin",
+        r"..\\outside.bin",
+        "C:/outside.bin",
+        "folder//output.bin",
+        "folder/./output.bin",
+        "folder/../output.bin",
+        "folder\\output.bin",
+    ],
+)
+def test_manifest_rejects_unsafe_artifact_paths(artifact):
+    value = valid()
+    value["targets"][0]["steps"][0]["expected_artifacts"] = [artifact]
+    with pytest.raises(ManifestError, match="canonical relative artifact path|path segments"):
+        validate_manifest(value)
+
+
+def test_manifest_rejects_case_colliding_artifact_paths_across_steps():
+    value = valid()
+    value["targets"][0]["steps"][0]["expected_artifacts"] = ["release/App.bin"]
+    value["targets"][0]["steps"].append(
+        {
+            "step_id": "package",
+            "toolchain": "python",
+            "argv": ["python", "-m", "zipfile"],
+            "dependencies": ["build"],
+            "expected_artifacts": ["release/app.BIN"],
+        }
+    )
+    with pytest.raises(ManifestError, match="more than once"):
+        validate_manifest(value)
+
+
+def test_manifest_rejects_file_directory_artifact_prefix_collisions():
+    value = valid()
+    value["targets"][0]["steps"][0]["expected_artifacts"] = ["release"]
+    value["targets"][0]["steps"].append(
+        {
+            "step_id": "package",
+            "toolchain": "python",
+            "argv": ["python", "-m", "zipfile"],
+            "dependencies": ["build"],
+            "expected_artifacts": ["release/app.zip"],
+        }
+    )
+    with pytest.raises(ManifestError, match="overlapping artifact paths"):
+        validate_manifest(value)
+
+
+def test_manifest_enforces_argument_and_target_count_bounds():
+    value = valid()
+    value["targets"][0]["steps"][0]["argv"] = ["python"] * 257
+    with pytest.raises(ManifestError, match="item limit"):
+        validate_manifest(value)
+
+    value = valid()
+    value["targets"] = [
+        {"target_id": f"target-{index}", "maturity": "partial",
+         "steps": [{"step_id": "build", "toolchain": "python",
+                    "argv": ["python", "--version"], "dependencies": []}]}
+        for index in range(129)
+    ]
+    with pytest.raises(ManifestError, match="target limit"):
+        validate_manifest(value)
+
+
+def test_manifest_rejects_reserved_builder_output_names():
+    value = valid()
+    value["targets"][0]["steps"][0]["expected_artifacts"] = [
+        "builder-upt-receipt.json"
+    ]
+    with pytest.raises(ManifestError, match="reserved output name"):
+        validate_manifest(value)
+
+
+def test_manifest_schema_patterns_match_runtime_identifiers():
+    root = Path(__file__).resolve().parents[1]
+    schema = json.loads(
+        (root / "schemas" / "builder-upt.project.v1.schema.json").read_text(encoding="utf-8")
+    )
+    target = schema["properties"]["targets"]["items"]["properties"]
+    step = target["steps"]["items"]["properties"]
+    assert target["target_id"]["maxLength"] == 64
+    assert step["step_id"]["maxLength"] == 64
+    assert step["toolchain"]["pattern"] == "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+    assert step["argv"]["maxItems"] == 256
+    assert step["expected_artifacts"]["maxItems"] == 256
