@@ -29,7 +29,7 @@ Builder-UPT — локальний інструмент оркестрації �
 Потрібні Python 3.11+ і підтримка Tk. Пакет установлюється у virtual environment; toolchain цільового проєкту (CMake, Cargo, .NET, Go, Python, Node, Java чи Make) установлюється окремо. C89 seed-компілятор або нативний builder без залежностей не заявляється.
 
 ~~~sh
-python -m pip install .
+python -m pip install ".[test]"
 builder-upt inspect ./path/to/project
 builder-upt init ./path/to/project
 builder-upt plan ./path/to/project
@@ -37,7 +37,13 @@ builder-upt build ./path/to/project --yes
 builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --version 1.2.0 --platform windows --arch x64
 builder-upt doctor
 python -m pytest
+
+# Self-build Builder-UPT from this repository
+builder-upt plan .
+builder-upt build . --yes
 ~~~
+
+Self-build manifest: `builder-upt.json`. JSON Schema: `schemas/builder-upt.project.v1.schema.json`. The `test` extra installs pytest; inspect the plan before confirming the build.
 
 ## 6. 🛡️ МАТРИЦЯ МОДЕЛІ ЗАГРОЗ
 
@@ -59,7 +65,7 @@ builder-upt inspect ./path/to/project
 builder-upt plan ./path/to/project
 ~~~
 
-Команди визначають маршрут перевірки, а не універсальну гарантію проходження. CI перевіряйте для точного commit.
+GitHub Actions перевіряє Python 3.11, 3.12 і 3.13 на Ubuntu та Windows, включно з test extra і збиранням wheel. Це матриця CI, а не гарантія для кожного зовнішнього toolchain чи desktop host; перевіряйте точний commit.
 
 ## 8. 🗣️ ДІАЛЕКТ ПОМИЛОК
 

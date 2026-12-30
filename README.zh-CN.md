@@ -29,7 +29,7 @@ Builder-UPT 是本地构建编排工具：检查项目、生成确定性依赖�
 需要 Python 3.11+ 和 Tk。将包安装在 virtual environment；项目工具链（CMake、Cargo、.NET、Go、Python、Node、Java 或 Make）需单独安装。不宣称 C89 种子编译器或无依赖原生构建器。
 
 ~~~sh
-python -m pip install .
+python -m pip install ".[test]"
 builder-upt inspect ./path/to/project
 builder-upt init ./path/to/project
 builder-upt plan ./path/to/project
@@ -37,7 +37,13 @@ builder-upt build ./path/to/project --yes
 builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --version 1.2.0 --platform windows --arch x64
 builder-upt doctor
 python -m pytest
+
+# 从当前仓库自构建 Builder-UPT
+builder-upt plan .
+builder-upt build . --yes
 ~~~
+
+自构建清单为 `builder-upt.json`，JSON Schema 位于 `schemas/builder-upt.project.v1.schema.json`。`test` extra 会安装 pytest；确认执行前请先审阅 plan。
 
 ## 6. 🛡️ 威胁模型矩阵
 
@@ -59,7 +65,7 @@ builder-upt inspect ./path/to/project
 builder-upt plan ./path/to/project
 ~~~
 
-这些命令定义验证路径，并非通用通过率承诺。请针对精确 commit 查看 CI。
+GitHub Actions 会在 Ubuntu 和 Windows 上针对 Python 3.11、3.12、3.13 运行测试并构建 wheel，同时验证 test extra。这是 CI 覆盖矩阵，不代表所有外部 toolchain 或桌面主机均已验证；请检查对应 commit 的 CI。
 
 ## 8. 🗣️ 错误方言
 
