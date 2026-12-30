@@ -182,8 +182,18 @@ class BuilderWorkbench(tk.Tk):
                                        font=("Consolas", 9), pady=10)
         self.release_status.pack(fill="x")
         self.target_var = tk.StringVar(value="Detected target")
-        tk.Label(detail, textvariable=self.target_var, bg=PANEL, fg=TEXT, font=("Segoe UI Semibold", 11),
-                 wraplength=200, justify="left").pack(anchor="w", pady=(13, 5))
+        self.target_choice_var = tk.StringVar()
+        ttk.Label(detail, text="BUILD TARGET", style="Muted.TLabel").pack(anchor="w", pady=(12, 4))
+        self.target_selector = ttk.Combobox(
+            detail,
+            textvariable=self.target_choice_var,
+            state="disabled",
+            width=24,
+        )
+        self.target_selector.pack(fill="x")
+        self.target_selector.bind("<<ComboboxSelected>>", lambda _event: self.prepare_build())
+        tk.Label(detail, textvariable=self.target_var, bg=PANEL, fg=TEXT, font=("Segoe UI Semibold", 10),
+                 wraplength=200, justify="left").pack(anchor="w", pady=(8, 5))
         tk.Label(detail, text="PLAN ONLY until you explicitly confirm. No remote execution, no hidden shell, no source rewriting.",
                  bg=PANEL, fg=MUTED, font=("Segoe UI", 8), wraplength=205, justify="left").pack(anchor="w")
         ttk.Button(detail, text="REFRESH TOOLCHAINS", style="Quiet.TButton", command=self._refresh_toolchains).pack(fill="x", pady=(14, 0))
@@ -291,6 +301,9 @@ class BuilderWorkbench(tk.Tk):
             self.matrix.insert("", "end", values=(tool.name, status, tool.executable or "—"))
 
     def open_project(self) -> None:
+        if self.busy:
+            messagebox.showinfo("Operation running", "Wait for the current operation to finish.", parent=self)
+            return
         selected = filedialog.askdirectory(title="Select project folder")
         if not selected:
             return
@@ -308,52 +321,97 @@ class BuilderWorkbench(tk.Tk):
         self.package_button.configure(state="normal")
         self.build_button.configure(state="disabled")
         self.plan = None
+        self.manifest = None
+        self.target_choice_var.set("")
+        self.target_selector.configure(values=(), state="disabled")
         self._append(f"\nPROJECT  {self.project.root}\nDETECTED {self.project.kind}\nCACHE    {output}")
         self.status_var.set("PROJECT INSPECTED  /  VALIDATE PLAN TO CONTINUE")
         self.release_status.configure(text="INSPECTED", fg=ACCENT)
         self.target_var.set(f"Detected: {self.project.kind}")
 
     def prepare_build(self) -> None:
+        if self.busy:
+            return
         if not self.project:
             messagebox.showinfo("No project", "Open a project folder first.", parent=self)
             return
         path = self.project.root / "builder-upt.json"
         if not path.is_file():
-            messagebox.showwarning("Manifest required", "Run `builder-upt init` in this project, then review builder-upt.json.", parent=self)
+            messagebox.showwarning(
+                "Manifest required",
+                "Run builder-upt init in this project, then review builder-upt.json.",
+                parent=self,
+            )
             return
         try:
             self.manifest = load_manifest(path)
-            target = self.manifest["targets"][0]
-            self.plan = build_plan(self.manifest["project_id"], target, target["steps"])
-        except (BuilderError, KeyError, IndexError) as error:
+            targets = self.manifest["targets"]
+            target_ids = [target["target_id"] for target in targets]
+            self.target_selector.configure(values=target_ids, state="readonly")
+            selected_id = self.target_choice_var.get()
+            chosen = next(
+                (target for target in targets if target["target_id"] == selected_id),
+                targets[0],
+            )
+            self.target_choice_var.set(chosen["target_id"])
+            self.plan = build_plan(
+                self.manifest["project_id"],
+                chosen,
+                chosen["steps"],
+            )
+        except (BuilderError, KeyError, IndexError, StopIteration) as error:
             messagebox.showerror("Build plan rejected", str(error), parent=self)
             self.plan = None
+            self.build_button.configure(state="disabled")
             return
         self.build_button.configure(state="normal")
         self.release_status.configure(text="PLAN VALIDATED", fg=GREEN)
-        self.target_var.set(f"Target: {self.plan.target_id}\nSteps: {len(self.plan.ordered_steps)}")
+        self.target_var.set(
+            f"Maturity: {self.plan.target_maturity.upper()}\n"
+            f"Steps: {len(self.plan.ordered_steps)}\n"
+            f"Plan SHA-256: {self.plan.plan_sha256[:20]}…"
+        )
         self.status_var.set("PLAN VALIDATED  /  AWAITING EXPLICIT BUILD CONFIRMATION")
-        self._append("\nPLAN VALIDATED — commands have not been run.")
+        self._append(
+            f"\nPLAN VALIDATED — commands have not been run.\n"
+            f"TARGET  {self.plan.target_id}\n"
+            f"MATURITY  {self.plan.target_maturity}\n"
+            f"PLAN SHA-256  {self.plan.plan_sha256}"
+        )
         for step in self.plan.ordered_steps:
             self._append(f"  {step.step_id}: {' '.join(step.argv)}")
 
     def start_build(self) -> None:
         if self.busy or not self.project or not self.plan:
             return
-        output = safe_output_root(default_cache_root(), self.project.root)
-        if not messagebox.askyesno("Confirm build execution",
-                                   f"Run {len(self.plan.ordered_steps)} declared step(s)?\n\nOutput: {output}\n\nOnly direct argv commands will run.", parent=self):
+        plan = self.plan
+        project_root = self.project.root
+        output = safe_output_root(default_cache_root(), project_root)
+        prompt = (
+            f"Target: {plan.target_id}\n"
+            f"Maturity: {plan.target_maturity}\n"
+            f"Steps: {len(plan.ordered_steps)}\n"
+            f"Plan SHA-256: {plan.plan_sha256}\n\n"
+            f"Output: {output}\n\n"
+            "Only direct argv commands will run. Build scripts still execute with your current OS permissions. Continue?"
+        )
+        if not messagebox.askyesno("Confirm build execution", prompt, parent=self):
             return
         self.busy = True
         self.build_button.configure(state="disabled")
-        self.status_var.set("BUILD RUNNING  /  SOURCE TREE UNCHANGED")
+        self.package_button.configure(state="disabled")
+        self.status_var.set("BUILD RUNNING  /  OUTPUT DIRECTORY LOCKED")
         self.release_status.configure(text="BUILDING", fg=ACCENT)
-        threading.Thread(target=self._build_worker, daemon=True).start()
+        threading.Thread(
+            target=self._build_worker,
+            args=(plan, project_root),
+            name="builder-upt-build",
+            daemon=True,
+        ).start()
 
-    def _build_worker(self) -> None:
-        assert self.project and self.plan
+    def _build_worker(self, plan: Any, project_root: Path) -> None:
         try:
-            receipt = run_plan(self.plan, self.project.root, confirm=True, log=lambda line: self.events.put(("line", line)))
+            receipt = run_plan(plan, project_root, confirm=True, log=lambda line: self.events.put(("line", line)))
             self.events.put(("done", json.dumps(receipt, indent=2, ensure_ascii=False)))
         except Exception as error:
             self.events.put(("error", str(error)))
