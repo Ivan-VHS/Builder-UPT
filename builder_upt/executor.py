@@ -259,14 +259,14 @@ def _run_streaming(
             continue
 
         line = str(item)
+        safe_line = _redact_output(line)
         if log is not None:
             try:
-                log(line)
+                log(safe_line)
             except Exception:
                 # A closed GUI/log sink must not strand a live compiler process.
                 callback_errors += 1
 
-        safe_line = _redact_output(line)
         tail.append(safe_line)
         tail_length += len(safe_line) + 1
         while tail and tail_length > _OUTPUT_TAIL_CHARS:
