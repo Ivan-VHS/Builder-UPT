@@ -343,3 +343,16 @@ def test_manifest_loader_rejects_symbolic_link_files(tmp_path):
         pytest.skip("symlink creation is unavailable")
     with pytest.raises(ManifestError, match="non-symlink"):
         load_manifest(link)
+
+
+
+def test_runtime_version_matches_pyproject_and_self_build_manifest():
+    from builder_upt import __version__
+
+    root = Path(__file__).resolve().parents[1]
+    project = tomllib.loads(
+        (root / "pyproject.toml").read_text(encoding="utf-8")
+    )["project"]
+    manifest = load_manifest(root / "builder-upt.json")
+    assert __version__ == project["version"]
+    assert manifest["version"] == project["version"]
