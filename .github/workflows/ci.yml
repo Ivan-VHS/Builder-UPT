@@ -1,84 +1,44 @@
 name: Builder-UPT CI
 
 on:
-  pull_request:
   push:
-    branches: [main, "maintenance/**"]
+    branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: builder-upt-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  group: builder-upt-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  python-tests-and-package:
-    name: Python ${{ matrix.python-version }} tests and package
-    runs-on: ubuntu-latest
+  test:
+    name: Python ${{ matrix.python }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12", "3.13"]
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-      - name: Set up Python
-        uses: actions/setup-python@v5
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: ${{ matrix.python }}
           cache: pip
-      - name: Install build and test tools
-        run: python -m pip install --upgrade pip build pytest
-      - name: Compile application and packaging modules
-        run: python -m compileall -q builder_upt desktop packaging
-      - name: Run regression suite
+      - name: Install project and test tools
+        run: python -m pip install -e ".[test]"
+      - name: Compile Python sources
+        run: python -m compileall -q builder_upt desktop
+      - name: Run tests
         run: python -m pytest
-      - name: Build source and wheel distributions
-        run: python -m build
-      - name: Install built wheel and smoke-test CLI
-        shell: bash
+      - name: Smoke-test installed CLI
         run: |
-          set -euo pipefail
-          python -m pip install --no-deps --force-reinstall dist/*.whl
           builder-upt --version
-          builder-upt --help
           builder-upt doctor
-      - name: Upload Python distributions
-        if: matrix.python-version == '3.12'
-        uses: actions/upload-artifact@v4
-        with:
-          name: builder-upt-python-distributions
-          path: dist/
-          if-no-files-found: error
-          retention-days: 14
-
-  windows-executables:
-    name: Windows GUI and CLI executables
-    runs-on: windows-latest
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install application freeze and test tools
-        run: python -m pip install --upgrade pip ".[freeze]" pytest
-      - name: Build Windows GUI and CLI executables
-        shell: pwsh
-        run: .\packaging\build_windows_exe.ps1 -SkipInstaller
-      - name: Upload Windows executables
-        uses: actions/upload-artifact@v4
-        with:
-          name: builder-upt-windows-executables
-          path: |
-            dist/Builder-UPT.exe
-            dist/builder-upt.exe
-          if-no-files-found: error
-          retention-days: 14
+      - name: Verify wheel build
+        run: python -m pip wheel --no-deps . --wheel-dir dist

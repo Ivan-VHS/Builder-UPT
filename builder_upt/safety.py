@@ -42,19 +42,10 @@ def clean_environment(base: dict[str, str] | None = None, *, cache_root: Path | 
 
 
 def safe_output_root(cache_root: Path, project: Path, explicit: Path | None = None) -> Path:
-    try:
-        project_root = project.expanduser().resolve(strict=True)
-    except OSError as exc:
-        raise SafetyError(f"Project directory is not accessible: {exc}") from exc
-    if not project_root.is_dir():
-        raise SafetyError("Project path must be a directory")
-    base = (explicit if explicit is not None else cache_root / "Builder-UPT" / "builds" / project_root.name)
-    try:
-        base = base.expanduser().resolve()
-    except OSError as exc:
-        raise SafetyError(f"Build output path cannot be resolved: {exc}") from exc
-    if base == project_root or project_root in base.parents:
-        raise SafetyError("Build output must not be written inside the source tree")
+    base = (explicit or (cache_root / "Builder-UPT" / "builds" / project.name)).expanduser().resolve()
+    project_root = project.resolve()
+    if base == project_root or project_root in base.parents or base in project_root.parents:
+        raise SafetyError("Build output must not overlap the source tree")
     if base == Path(base.anchor):
         raise SafetyError("Refusing to use a filesystem root as build output")
     return base
