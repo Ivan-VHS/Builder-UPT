@@ -1,0 +1,55 @@
+{
+  "schema": "reaper.ecosystem.integration.v1",
+  "version": "1.0.0",
+  "updated_at": "2026-12-30",
+  "toolchain": {
+    "repository": "Ivan-VHS/Reaper",
+    "checkout_path": "ecosystem/Reaper",
+    "pinned_commit": "feb5293fcedcd3c987ce2ec32b7ffb8259902f6e",
+    "source_extension": ".rpr",
+    "flow_operator": "::",
+    "minimum_python": "3.10",
+    "install": "python -m pip install --no-deps -e ecosystem/Reaper",
+    "check": "python -m reaper --check ecosystem/Reaper/tests/repository_fabric_v1.rpr",
+    "conformance": "python -m reaper ecosystem/Reaper/tests/repository_fabric_v1.rpr",
+    "checkout_mode": "separate-pinned-checkout-for-cross-object-format-compatibility"
+  },
+  "integration_model": "canonical-reaper-source-with-versioned-domain-adapters",
+  "project": {
+    "id": "builder-upt",
+    "role": "Local build orchestration, toolchain discovery, deterministic plans and verified release packaging",
+    "namespaces": [
+      "std.build",
+      "std.delivery",
+      "std.repository"
+    ],
+    "adapter_state": "partial",
+    "native_boundaries": [
+      "explicit host toolchain executables such as CMake, Cargo, .NET and platform linkers",
+      "filesystem artifact hashing, archive creation and local process execution"
+    ],
+    "reaper_targets": [
+      "build graph and dependency plan validation",
+      "toolchain admission and target-policy evaluation",
+      "expected artifact, manifest and release-evidence validation",
+      "shared workflow and test orchestration"
+    ],
+    "constraints": [
+      "a Reaper plan is not execution; every build requires explicit approval",
+      "preserve direct argv arrays, timeouts, artifact expectations and fail-closed shell-launcher policy",
+      "external compiler and SDKs remain installed host tools, not copied into Reaper",
+      "never weaken path traversal, symlink, secret-exclusion or SHA-256 packaging checks"
+    ]
+  },
+  "migration": {
+    "target": "repository-owned build planning, CLI/GUI policy, validators, release logic, test runners and automation authored in Reaper .rpr",
+    "method": "vertical slices with golden manifests, dependency-cycle cases, argv/timeout checks and artifact integrity tests",
+    "legacy_retirement": "blocked until all evidence gates pass",
+    "third_party": "retain third-party code and licenses; do not copy or rewrite it"
+  },
+  "effects": {
+    "default": "pure",
+    "process_spawn": "explicit reviewed host capability required for build execution",
+    "filesystem_write": "explicit output-directory capability required"
+  }
+}
