@@ -9,7 +9,7 @@ This report records implementation changes made against the current 1.1.0 codeba
 - Manifest parsing now rejects duplicate JSON keys, NaN/Infinity, symlinked manifest files and manifests above the configured byte limit.
 - Manifest values are bounded: target/step/argument/output counts, identifier lengths, text lengths, command bytes and timeouts.
 - Artifact declarations reject absolute/traversal/Windows-drive/control-character/reserved paths, duplicates and file/directory prefix collisions.
-- Planning uses stable O(V+E) Kahn ordering rather than repeatedly scanning every pending node; it emits a canonical SHA-256 fingerprint.
+- Planning uses stable heap-prioritized Kahn ordering in O((V+E) log V) rather than repeatedly scanning every pending node; it emits a canonical SHA-256 fingerprint.
 - The self-build manifest and expected wheel path are aligned with the package version 1.1.0.
 - Build execution uses the output file lock that had previously been imported but unused.
 - Build children receive a small host/toolchain environment allowlist instead of the full ambient user environment. Common credentials and arbitrary language injection variables are not inherited by default.
