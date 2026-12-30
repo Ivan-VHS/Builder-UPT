@@ -39,41 +39,42 @@
     {
       "type": "required_status_checks",
       "parameters": {
+        "strict_required_status_checks_policy": true,
+        "do_not_enforce_on_create": true,
         "required_status_checks": [
           {
             "context": "Repository Governance",
-            "integration_id": 15368
+            "integration_id": null
           },
           {
             "context": "design-review-gate",
-            "integration_id": 15368
+            "integration_id": null
           },
           {
             "context": "Python 3.11 tests and wheel",
-            "integration_id": 15368
+            "integration_id": null
           },
           {
             "context": "Python 3.12 tests and wheel",
-            "integration_id": 15368
+            "integration_id": null
           },
           {
             "context": "Python 3.13 tests and wheel",
-            "integration_id": 15368
+            "integration_id": null
           },
           {
             "context": "Windows Python 3.11 tests and wheel",
-            "integration_id": 15368
+            "integration_id": null
           },
           {
             "context": "Windows Python 3.12 tests and wheel",
-            "integration_id": 15368
+            "integration_id": null
           },
           {
             "context": "Windows Python 3.13 tests and wheel",
-            "integration_id": 15368
+            "integration_id": null
           }
-        ],
-        "strict_required_status_checks_policy": true
+        ]
       }
     }
   ],

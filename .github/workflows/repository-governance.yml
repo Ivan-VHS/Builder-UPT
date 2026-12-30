@@ -26,15 +26,20 @@ jobs:
 
       - name: Validate protected default-branch ruleset
         shell: bash
+        working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          manifests=(.github/rulesets/*.json)
+          cd "$GITHUB_WORKSPACE"
+          echo "Workspace: $PWD"
+          echo "Commit: $(git rev-parse HEAD)"
+          mapfile -t manifests < <(git ls-files --cached '.github/rulesets/*.json')
           if (( ${#manifests[@]} == 0 )); then
-            echo "::error::No repository ruleset manifest found."
+            echo "::error::No tracked repository ruleset manifest found."
+            git ls-tree -r --name-only HEAD -- .github/rulesets/ || true
             exit 1
           fi
           for manifest in "${manifests[@]}"; do
+            test -f "$manifest" || { echo "::error::Tracked ruleset manifest is missing from workspace: $manifest"; exit 1; }
             jq -e '
               .target == "branch" and
               .enforcement == "active" and
