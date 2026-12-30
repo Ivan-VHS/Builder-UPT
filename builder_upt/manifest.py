@@ -117,8 +117,13 @@ def _validate_artifact_path(value: str, field: str) -> str:
     ):
         raise ManifestError(f"{field} must be a canonical relative artifact path")
     parts = value.split("/")
-    if any(part in {"", ".", ".."} for part in parts):
-        raise ManifestError(f"{field} must not contain empty, '.' or '..' path segments")
+    if any(part in {"", ".", ".."} or part.endswith((".", " ")) for part in parts):
+        raise ManifestError(f"{field} must not contain empty, dot or non-canonical path segments")
+    windows_reserved = {"con", "prn", "aux", "nul"}
+    windows_reserved.update(f"com{index}" for index in range(1, 10))
+    windows_reserved.update(f"lpt{index}" for index in range(1, 10))
+    if any(part.split(".", 1)[0].casefold() in windows_reserved for part in parts):
+        raise ManifestError(f"{field} contains a Windows-reserved path component")
     reserved = {"builder-upt-receipt.json", ".builder-upt.lock"}
     if any(part.casefold() in reserved for part in parts):
         raise ManifestError(f"{field} uses a Builder-UPT reserved output name")
