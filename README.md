@@ -11,11 +11,11 @@ Builder-UPT is a single local build-orchestration application: one native workbe
 - Native Tk desktop workbench with project discovery, toolchain inventory, target selection, build planning, streaming logs, receipts, and portable packaging.
 - CLI: `init`, `inspect`, `plan`, `build`, `package`, `doctor`.
 - Project discovery: CMake, Cargo, .NET, Go, Python, Node, Java, and Make.
-- Deterministic build graph with duplicate IDs, missing dependencies, and cycle detection.
-- Explicit build confirmation; direct argument arrays; shell launchers blocked by default; per-step timeouts.
+- Stable O(V+E) dependency planning with bounded manifests, duplicate JSON-key rejection, missing-edge checks, cycle detection and a SHA-256 plan fingerprint.
+- Explicit build confirmation; direct argument arrays; shell launchers blocked by default; allowlisted child-process environments; exclusive output locks; per-step timeouts and process-tree termination.
 - Per-project external cache paths, external tool caches where supported, bounded streaming output, success/failure receipts.
-- Expected artifact verification with path-traversal/symlink escape checks and SHA-256 evidence.
-- Portable ZIP packaging with file inventory and hashes, secret/private-key exclusions, and archive self-verification.
+- Fresh artifact verification with stale-output cleanup, path-traversal/symlink checks, SHA-256 evidence and self-checksummed run receipts.
+- Portable ZIP packaging with bounded streaming, file inventory and hashes, secret/private-key exclusions, archive self-verification, recursive checksums and optional reproducible ZIP output.
 - Reaper `.rpr` build-graph planner and original test fixture retained under `reaper-ops/`.
 - PyInstaller standalone app/CLI builds, Windows Inno Setup recipe, CI matrix, and native-platform draft-release workflow.
 
