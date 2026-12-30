@@ -27,19 +27,24 @@ def _is_non_empty_string(value: Any) -> bool:
 def validate_manifest(data: Any) -> None:
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:
         raise ManifestError(f"Manifest schema must be {SCHEMA}")
+
     allowed_root = {"schema", "project_id", "name", "version", "description", "targets"}
-    if set(data) - allowed_root:
-        raise ManifestError(f"Unsupported project manifest fields: {sorted(set(data) - allowed_root)}")
+    unsupported_root = set(data) - allowed_root
+    if unsupported_root:
+        raise ManifestError(f"Unsupported project manifest fields: {sorted(unsupported_root)}")
     if "description" in data and not isinstance(data["description"], str):
         raise ManifestError("Project description must be a string")
+
     project_id = data.get("project_id")
     if not isinstance(project_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", project_id):
-        raise ManifestError("Project ID must start with a lowercase letter or digit and contain only lowercase letters, digits, '.', '_' or '-'")
-    if not isinstance(data.get("name"), str) or not data["name"].strip():
+        raise ManifestError(
+            "Project ID must start with a lowercase letter or digit and contain only lowercase letters, digits, '.', '_' or '-'"
+        )
+    if not _is_non_empty_string(data.get("name")):
         raise ManifestError("Project name is required")
-    version = data.get("version")
-    if not isinstance(version, str) or not version.strip():
+    if not _is_non_empty_string(data.get("version")):
         raise ManifestError("Project version is required")
+
     targets = data.get("targets")
     if not isinstance(targets, list) or not targets:
         raise ManifestError("At least one target is required")
@@ -49,8 +54,10 @@ def validate_manifest(data: Any) -> None:
         if not isinstance(target, dict):
             raise ManifestError("Target entries must be objects")
         allowed_target = {"target_id", "maturity", "steps"}
-        if set(target) - allowed_target:
-            raise ManifestError(f"Unsupported target fields: {sorted(set(target) - allowed_target)}")
+        unsupported_target = set(target) - allowed_target
+        if unsupported_target:
+            raise ManifestError(f"Unsupported target fields: {sorted(unsupported_target)}")
+
         target_id = target.get("target_id")
         if not _is_non_empty_string(target_id) or target_id in target_ids:
             raise ManifestError("Target IDs must be non-empty and unique")
@@ -72,29 +79,51 @@ def validate_manifest(data: Any) -> None:
                 "step_id", "dependencies", "toolchain", "argv",
                 "expected_artifacts", "timeout_seconds",
             }
-            if set(step) - allowed_step:
-                raise ManifestError(f"Unsupported fields in step {step.get('step_id', '<unknown>')}: {sorted(set(step) - allowed_step)}")
-            sid = step.get("step_id")
-            if not isinstance(sid, str) or not sid.strip() or sid in step_ids:
-                raise ManifestError(f"Step IDs must be unique in target {target_id}")
-            step_ids.add(sid)
-            toolchain = step.get("toolchain")
-            if not isinstance(toolchain, str) or not toolchain.strip():
-                raise ManifestError(f"Step {sid} must declare a non-empty toolchain")
+            unsupported_step = set(step) - allowed_step
+            if unsupported_step:
+                sid = step.get("step_id", "<unknown>")
+                raise ManifestError(
+                    f"Unsupported fields in step {sid}: {sorted(unsupported_step)}"
+                )
+
+            step_id = step.get("step_id")
+            if not _is_non_empty_string(step_id) or step_id in step_ids:
+                raise ManifestError(f"Step IDs must be non-empty and unique in target {target_id}")
+            step_ids.add(step_id)
+
+            if not _is_non_empty_string(step.get("toolchain")):
+                raise ManifestError(f"Step {step_id} must declare a non-empty toolchain")
+
             argv = step.get("argv")
-            if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x.strip() for x in argv):
-                raise ManifestError(f"Step {sid} must have a non-empty argv string array")
+            if not isinstance(argv, list) or not argv or not all(
+                _is_non_empty_string(argument) for argument in argv
+            ):
+                raise ManifestError(f"Step {step_id} must have a non-empty argv string array")
+
             if "dependencies" not in step:
-                raise ManifestError(f"Step {sid} must declare dependencies explicitly, even when empty")
+                raise ManifestError(
+                    f"Step {step_id} must declare dependencies explicitly, even when empty"
+                )
             dependencies = step["dependencies"]
-            if not isinstance(dependencies, list) or not all(isinstance(x, str) and x.strip() for x in dependencies):
-                raise ManifestError(f"Step {sid} dependencies must be a string array")
+            if not isinstance(dependencies, list) or not all(
+                _is_non_empty_string(dependency) for dependency in dependencies
+            ):
+                raise ManifestError(f"Step {step_id} dependencies must be a string array")
+            if len(dependencies) != len(set(dependencies)):
+                raise ManifestError(f"Step {step_id} has duplicate dependencies")
+
             artifacts = step.get("expected_artifacts", [])
-            if not isinstance(artifacts, list) or not all(isinstance(x, str) and x.strip() for x in artifacts):
-                raise ManifestError(f"Step {sid} expected_artifacts must be a string array")
+            if not isinstance(artifacts, list) or not all(
+                _is_non_empty_string(artifact) for artifact in artifacts
+            ):
+                raise ManifestError(f"Step {step_id} expected_artifacts must be a string array")
+            if len(artifacts) != len(set(artifacts)):
+                raise ManifestError(f"Step {step_id} has duplicate expected artifacts")
+
             timeout = step.get("timeout_seconds", 1800)
-            if type(timeout) is not int or timeout < 1 or timeout > 86400:
-                raise ManifestError(f"Invalid timeout for step {sid}")
+            if type(timeout) is not int or not 1 <= timeout <= 86400:
+                raise ManifestError(f"Invalid timeout for step {step_id}")
+
 
             step_id = step.get("step_id")
             if not _is_non_empty_string(step_id) or step_id in step_ids:
