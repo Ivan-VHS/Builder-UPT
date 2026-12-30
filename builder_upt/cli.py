@@ -185,7 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     except BuilderError as exc:
         print(json.dumps({"error": exc.as_dict()}, ensure_ascii=False), file=sys.stderr)
         code = 2
-    return int(code)
+    return code
 
 if __name__ == "__main__":
     raise SystemExit(main())

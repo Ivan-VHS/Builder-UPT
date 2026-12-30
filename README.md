@@ -4,7 +4,7 @@
 
 Builder-UPT is a native desktop and command-line build orchestrator. It discovers common project types, inventories installed toolchains, validates a declarative dependency graph, runs reviewed local commands, records execution receipts, verifies declared artifacts by SHA-256, and creates portable ZIP distributions.
 
-> Builder-UPT is not a compiler and does not sandbox compilers or project build scripts. A build can execute arbitrary code with the current user's permissions. Use trusted source or an isolated, unprivileged build environment.
+Builder-UPT is a single local build-orchestration application: one native workbench and one CLI use the same discovery, planning, safety, execution, receipt and packaging modules. It inspects a project, resolves a deterministic dependency plan, runs explicitly approved toolchain commands, and packages verified outputs with a file-level integrity manifest.
 
 ## What's included
 
@@ -33,9 +33,10 @@ No third-party runtime dependencies are required. `pytest` and `PyInstaller` are
 
 ### From a source checkout
 
-~~~bash
-python -m pip install -e .
-~~~
+The canonical application entry point is `builder-upt` (or `python -m builder_upt`). With no command it opens the native workbench; commands such as `inspect`, `plan`, `build`, `package` and `doctor` use the same application core in CLI mode. The old `desktop/builder_upt.py` path remains as a small compatibility launcher.
+
+
+Python 3.11+ and Tk support are required. Install the package into a virtual environment; the selected project toolchain (CMake, Cargo, .NET, Go, Python, Node, Java or Make) is installed separately. No C89 compiler seed or zero-dependency native builder is claimed.
 
 ```powershell
 py -3 -m venv .venv

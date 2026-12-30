@@ -1,5 +1,4 @@
-"""Compatibility launcher for the packaged Builder-UPT desktop workbench."""
-
+"""Compatibility launcher; the application now lives in builder_upt.gui."""
 from __future__ import annotations
 
 import sys
@@ -9,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from builder_upt.desktop import main
+from builder_upt.gui import BuilderWorkbench  # noqa: E402
 
 
 if __name__ == "__main__":

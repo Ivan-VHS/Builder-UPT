@@ -19,7 +19,7 @@ freeze = ["pyinstaller>=6.0"]
 test = ["pytest>=8.0"]
 
 [project.scripts]
-builder-upt = "builder_upt.application:main"
+builder-upt = "builder_upt.app:main"
 
 [tool.setuptools]
 packages = ["builder_upt", "desktop"]
