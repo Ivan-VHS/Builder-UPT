@@ -42,8 +42,10 @@ def default_cache_root() -> Path:
     return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
 
 
-def project_cache_path(project: Path) -> Path:
-    """Return a stable per-project cache path without same-name collisions."""
+def project_cache_path(project: Path, target_id: str | None = None) -> Path:
+    """Return a stable project-and-target cache path without same-name collisions."""
+    import re
+
     root = project.expanduser().resolve()
     identity = hashlib.sha256(
         str(root).encode("utf-8", errors="surrogatepass")
@@ -52,8 +54,14 @@ def project_cache_path(project: Path) -> Path:
         character if character.isalnum() or character in "-_." else "-"
         for character in root.name
     ).strip(".-_") or "project"
-    return default_cache_root() / "Builder-UPT" / "builds" / f"{safe_name}-{identity}"
-
+    base = default_cache_root() / "Builder-UPT" / "builds" / f"{safe_name}-{identity}"
+    if target_id is None:
+        return base
+    if not isinstance(target_id, str) or not re.fullmatch(
+        r"[a-z0-9][a-z0-9._-]{0,63}", target_id
+    ):
+        raise SafetyError("Cache target ID must be canonical")
+    return base / f"target-{target_id}"
 
 def _expand_args(argv: tuple[str, ...], project: Path, output: Path) -> list[str]:
     replacements = {"{project}": str(project), "{output}": str(output)}
