@@ -77,6 +77,9 @@ def _inspect_elf(path: Path) -> dict[str, str]:
     if header[4] not in (1, 2) or header[5] not in (1, 2):
         raise NativeArtifactError("unsupported ELF class or byte order")
     endian = "<" if header[5] == 1 else ">"
+    image_type = struct.unpack_from(endian + "H", header, 16)[0]
+    if image_type != 3:
+        raise NativeArtifactError("ELF .so artifact is not an ET_DYN shared object")
     machine = struct.unpack_from(endian + "H", header, 18)[0]
     architectures = {
         3: "x86",
@@ -90,7 +93,7 @@ def _inspect_elf(path: Path) -> dict[str, str]:
 
 def _inspect_macho(path: Path) -> dict[str, str]:
     with path.open("rb") as stream:
-        header = _read_exact(stream, 8, "Mach-O header")
+        header = _read_exact(stream, 16, "Mach-O header")
     magic = header[:4]
     if magic in (b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf"):
         endian = ">"
@@ -99,6 +102,9 @@ def _inspect_macho(path: Path) -> dict[str, str]:
     else:
         raise NativeArtifactError("dylib extension does not contain a supported Mach-O header")
     cpu_type = struct.unpack_from(endian + "I", header, 4)[0]
+    file_type = struct.unpack_from(endian + "I", header, 12)[0]
+    if file_type != 6:
+        raise NativeArtifactError("Mach-O .dylib artifact is not an MH_DYLIB image")
     architectures = {
         7: "x86",
         0x01000007: "x86_64",
