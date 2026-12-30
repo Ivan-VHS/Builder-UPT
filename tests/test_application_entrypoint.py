@@ -28,3 +28,21 @@ class ApplicationEntrypointTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+def test_gui_module_is_only_a_compatibility_alias() -> None:
+    from builder_upt.desktop import BuilderWorkbench as canonical
+    from builder_upt.gui import BuilderWorkbench as compatibility
+    assert compatibility is canonical
+
+
+def test_legacy_gui_entrypoint_routes_to_application(monkeypatch) -> None:
+    from desktop import builder_upt as legacy
+    calls = []
+    def fake_application_main(arguments):
+        calls.append(arguments)
+        return 0
+    monkeypatch.setattr(legacy, "application_main", fake_application_main)
+    assert legacy.main() == 0
+    assert calls == [["gui"]]
