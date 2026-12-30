@@ -350,3 +350,19 @@ def test_hash_regular_file_rejects_symlink_inputs(tmp_path):
         pytest.skip("symlink creation is unavailable")
     with pytest.raises(OSError, match="symbolic link"):
         hash_regular_file(link)
+
+
+
+def test_executor_rejects_unhashable_dependency_values_as_safety_errors(tmp_path):
+    source = tmp_path / "src"
+    source.mkdir()
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1",
+        "demo",
+        "test",
+        "verified",
+        (BuildStep("build", ([{"not": "a dependency"}],), "python", ("python", "--version")),),
+    )
+    with pytest.raises(SafetyError, match="Invalid dependencies"):
+        run_plan(plan, source, output=tmp_path / "cache", confirm=True)
+    assert not (tmp_path / "cache").exists()
