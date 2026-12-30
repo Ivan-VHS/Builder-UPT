@@ -150,3 +150,37 @@ def test_checksum_writer_rejects_manifests_larger_than_verifier_limit(tmp_path, 
     with pytest.raises(PackageError, match="verification limit"):
         packaging.write_checksums(tmp_path)
     assert not (tmp_path / "SHA256SUMS.txt").exists()
+
+
+
+def test_checksum_inventory_includes_tmp_files_instead_of_ignoring_them(tmp_path):
+    from builder_upt.packaging import verify_checksums, write_checksums
+
+    transient_named_file = tmp_path / "payload.tmp"
+    transient_named_file.write_bytes(b"this is still a real release file")
+    write_checksums(tmp_path)
+    report = verify_checksums(tmp_path)
+    assert report["files"] == 1
+
+    transient_named_file.write_bytes(b"changed")
+    import pytest
+    from builder_upt.errors import PackageError
+    with pytest.raises(PackageError, match="SHA-256 mismatch"):
+        verify_checksums(tmp_path)
+
+
+def test_checksum_writer_rejects_symbolic_links_in_release_tree(tmp_path):
+    import pytest
+    from builder_upt.errors import PackageError
+    from builder_upt.packaging import write_checksums
+
+    target = tmp_path / "target.bin"
+    target.write_bytes(b"target")
+    link = tmp_path / "linked.bin"
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable")
+    with pytest.raises(PackageError, match="symbolic link"):
+        write_checksums(tmp_path)
+    assert not (tmp_path / "SHA256SUMS.txt").exists()
