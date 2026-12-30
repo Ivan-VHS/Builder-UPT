@@ -65,7 +65,7 @@ builder-upt inspect ./path/to/project
 builder-upt plan ./path/to/project
 ~~~
 
-These commands define a verification route, not a universal pass-rate promise. Check CI for the exact commit.
+GitHub Actions validates Python 3.11, 3.12 and 3.13 on Linux and Windows, including the test extra and wheel build. These checks define the supported CI matrix, not a universal pass-rate promise for every external toolchain or desktop host. Check CI for the exact commit.
 
 ## 8. 🗣️ ERROR DIALECT
 

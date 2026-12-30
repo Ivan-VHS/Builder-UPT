@@ -54,6 +54,9 @@ jobs:
                 (.parameters.required_status_checks | any(.context == "Python 3.11 tests and wheel")) and
                 (.parameters.required_status_checks | any(.context == "Python 3.12 tests and wheel")) and
                 (.parameters.required_status_checks | any(.context == "Python 3.13 tests and wheel")) and
+                (.parameters.required_status_checks | any(.context == "Windows Python 3.11 tests and wheel")) and
+                (.parameters.required_status_checks | any(.context == "Windows Python 3.12 tests and wheel")) and
+                (.parameters.required_status_checks | any(.context == "Windows Python 3.13 tests and wheel")) and
                 .parameters.strict_required_status_checks_policy == true))
             ' "$manifest" >/dev/null
           done
