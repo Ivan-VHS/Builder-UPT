@@ -564,7 +564,7 @@ def run_plan(
     output_root = safe_output_root(
         default_cache_root(),
         project_root,
-        output or project_cache_path(project_root),
+        output or project_cache_path(project_root, plan.target_id),
     )
     prepared_steps = _prepare_steps(plan, project_root, output_root)
 
