@@ -225,95 +225,95 @@ def verify_portable_zip(archive_path: Path) -> dict[str, Any]:
                         ),
                     )
                 except PackageError:
-                raise
-            except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
-                raise PackageError("Package manifest is not valid UTF-8 JSON") from exc
+                    raise
+                except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
+                    raise PackageError("Package manifest is not valid UTF-8 JSON") from exc
 
-            if (
-                not isinstance(manifest, dict)
-                or manifest.get("schema") != "builder-upt.package-manifest.v1"
-            ):
-                raise PackageError("Unsupported or malformed package manifest")
-            for field in ("name", "version", "platform", "architecture"):
-                value = manifest.get(field)
-                if not isinstance(value, str) or not value.strip() or len(value) > 256:
-                    raise PackageError(f"Package manifest field {field!r} is invalid")
-            created_at = manifest.get("created_at")
-            if created_at is not None and (
-                not isinstance(created_at, str) or len(created_at) > 64
-            ):
-                raise PackageError("Package manifest created_at field is invalid")
-
-            declared = manifest.get("files")
-            if not isinstance(declared, list) or not declared:
-                raise PackageError("Package manifest files must be a non-empty array")
-            if len(declared) > MAX_PACKAGE_FILES:
-                raise PackageError("Package manifest exceeds the file-count limit")
-
-            expected: dict[str, dict[str, Any]] = {}
-            folded_expected: set[str] = set()
-            declared_total = 0
-            for item in declared:
-                if not isinstance(item, dict) or set(item) != {"path", "size", "sha256"}:
-                    raise PackageError("Package manifest contains a malformed file entry")
-                name = item.get("path")
-                size = item.get("size")
-                digest = item.get("sha256")
                 if (
-                    not isinstance(name, str)
-                    or not _safe_archive_path(name)
-                    or name == _MANIFEST_NAME
+                    not isinstance(manifest, dict)
+                    or manifest.get("schema") != "builder-upt.package-manifest.v1"
                 ):
-                    raise PackageError("Package manifest contains an unsafe file path")
-                folded = name.casefold()
-                if folded in folded_expected:
-                    raise PackageError(f"Package manifest duplicates a path: {name}")
-                folded_expected.add(folded)
-                if type(size) is not int or not 0 <= size <= MAX_FILE_BYTES:
-                    raise PackageError(f"Package manifest has an invalid size for {name}")
-                if not isinstance(digest, str) or not _SHA256.fullmatch(digest):
-                    raise PackageError(f"Package manifest has an invalid SHA-256 for {name}")
-                declared_total += size
-                if declared_total > MAX_PACKAGE_EXPANDED_BYTES:
-                    raise PackageError("Package exceeds the 2 GiB expanded-size limit")
-                expected[name] = item
+                    raise PackageError("Unsupported or malformed package manifest")
+                for field in ("name", "version", "platform", "architecture"):
+                    value = manifest.get(field)
+                    if not isinstance(value, str) or not value.strip() or len(value) > 256:
+                        raise PackageError(f"Package manifest field {field!r} is invalid")
+                created_at = manifest.get("created_at")
+                if created_at is not None and (
+                    not isinstance(created_at, str) or len(created_at) > 64
+                ):
+                    raise PackageError("Package manifest created_at field is invalid")
 
-            actual_names = set(by_name) - {_MANIFEST_NAME}
-            if actual_names != set(expected):
-                missing = sorted(set(expected) - actual_names)
-                extra = sorted(actual_names - set(expected))
-                raise PackageError(
-                    f"Package inventory mismatch; missing={missing}, extra={extra}"
-                )
+                declared = manifest.get("files")
+                if not isinstance(declared, list) or not declared:
+                    raise PackageError("Package manifest files must be a non-empty array")
+                if len(declared) > MAX_PACKAGE_FILES:
+                    raise PackageError("Package manifest exceeds the file-count limit")
 
-            verified_bytes = 0
-            for name, item in expected.items():
-                info = by_name[name]
-                if info.file_size != item["size"]:
-                    raise PackageError(f"Package file size metadata mismatch: {name}")
-                digest = hashlib.sha256()
-                size = 0
-                with archive.open(info, "r") as stream:
-                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                        size += len(chunk)
-                        if size > item["size"]:
-                            raise PackageError(f"Package file exceeds declared size: {name}")
-                        digest.update(chunk)
-                if size != item["size"]:
-                    raise PackageError(f"Package file size mismatch: {name}")
-                if digest.hexdigest() != item["sha256"]:
-                    raise PackageError(f"Package SHA-256 mismatch: {name}")
-                verified_bytes += size
+                expected: dict[str, dict[str, Any]] = {}
+                folded_expected: set[str] = set()
+                declared_total = 0
+                for item in declared:
+                    if not isinstance(item, dict) or set(item) != {"path", "size", "sha256"}:
+                        raise PackageError("Package manifest contains a malformed file entry")
+                    name = item.get("path")
+                    size = item.get("size")
+                    digest = item.get("sha256")
+                    if (
+                        not isinstance(name, str)
+                        or not _safe_archive_path(name)
+                        or name == _MANIFEST_NAME
+                    ):
+                        raise PackageError("Package manifest contains an unsafe file path")
+                    folded = name.casefold()
+                    if folded in folded_expected:
+                        raise PackageError(f"Package manifest duplicates a path: {name}")
+                    folded_expected.add(folded)
+                    if type(size) is not int or not 0 <= size <= MAX_FILE_BYTES:
+                        raise PackageError(f"Package manifest has an invalid size for {name}")
+                    if not isinstance(digest, str) or not _SHA256.fullmatch(digest):
+                        raise PackageError(f"Package manifest has an invalid SHA-256 for {name}")
+                    declared_total += size
+                    if declared_total > MAX_PACKAGE_EXPANDED_BYTES:
+                        raise PackageError("Package exceeds the 2 GiB expanded-size limit")
+                    expected[name] = item
 
-            return {
-                "valid": True,
-                "files": len(expected),
-                "bytes": verified_bytes,
-                "manifest": manifest,
-            }
+                actual_names = set(by_name) - {_MANIFEST_NAME}
+                if actual_names != set(expected):
+                    missing = sorted(set(expected) - actual_names)
+                    extra = sorted(actual_names - set(expected))
+                    raise PackageError(
+                        f"Package inventory mismatch; missing={missing}, extra={extra}"
+                    )
+
+                verified_bytes = 0
+                for name, item in expected.items():
+                    info = by_name[name]
+                    if info.file_size != item["size"]:
+                        raise PackageError(f"Package file size metadata mismatch: {name}")
+                    digest = hashlib.sha256()
+                    size = 0
+                    with archive.open(info, "r") as member:
+                        for chunk in iter(lambda: member.read(1024 * 1024), b""):
+                            size += len(chunk)
+                            if size > item["size"]:
+                                raise PackageError(f"Package file exceeds declared size: {name}")
+                            digest.update(chunk)
+                    if size != item["size"]:
+                        raise PackageError(f"Package file size mismatch: {name}")
+                    if digest.hexdigest() != item["sha256"]:
+                        raise PackageError(f"Package SHA-256 mismatch: {name}")
+                    verified_bytes += size
+
+                return {
+                    "valid": True,
+                    "files": len(expected),
+                    "bytes": verified_bytes,
+                    "manifest": manifest,
+                }
     except PackageError:
         raise
-    except (OSError, EOFError, RuntimeError, ValueError, zipfile.BadZipFile) as exc:
+    except (OSError, EOFError, RuntimeError, ValueError, NotImplementedError, zipfile.BadZipFile) as exc:
         raise PackageError(f"Could not verify portable archive: {exc}") from exc
 
 
