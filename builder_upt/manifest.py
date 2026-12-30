@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import stat
 from pathlib import Path
 from typing import Any
 
@@ -53,17 +55,40 @@ def load_manifest(path: Path) -> dict[str, Any]:
     """Read a bounded UTF-8 manifest and reject ambiguous/non-standard JSON."""
     source = Path(path).expanduser()
     try:
-        if source.is_symlink() or not source.is_file():
+        if source.is_symlink():
             raise ManifestError("Manifest path must be a regular, non-symlink file")
-        if source.stat().st_size > MAX_MANIFEST_BYTES:
-            raise ManifestError(
-                f"Manifest exceeds the {MAX_MANIFEST_BYTES}-byte size limit"
-            )
-        raw = source.read_bytes()
-        if len(raw) > MAX_MANIFEST_BYTES:
-            raise ManifestError(
-                f"Manifest exceeds the {MAX_MANIFEST_BYTES}-byte size limit"
-            )
+        flags = os.O_RDONLY
+        if hasattr(os, "O_NOFOLLOW"):
+            flags |= os.O_NOFOLLOW
+        if hasattr(os, "O_BINARY"):
+            flags |= os.O_BINARY
+        descriptor = os.open(source, flags)
+        try:
+            if source.is_symlink():
+                raise ManifestError("Manifest path was replaced by a symbolic link")
+            metadata = os.fstat(descriptor)
+            if not stat.S_ISREG(metadata.st_mode):
+                raise ManifestError("Manifest path must be a regular, non-symlink file")
+            if metadata.st_size > MAX_MANIFEST_BYTES:
+                raise ManifestError(
+                    f"Manifest exceeds the {MAX_MANIFEST_BYTES}-byte size limit"
+                )
+            chunks = bytearray()
+            with os.fdopen(descriptor, "rb", closefd=True) as stream:
+                descriptor = -1
+                while True:
+                    chunk = stream.read(min(64 * 1024, MAX_MANIFEST_BYTES + 1 - len(chunks)))
+                    if not chunk:
+                        break
+                    chunks.extend(chunk)
+                    if len(chunks) > MAX_MANIFEST_BYTES:
+                        raise ManifestError(
+                            f"Manifest exceeds the {MAX_MANIFEST_BYTES}-byte size limit"
+                        )
+            raw = bytes(chunks)
+        finally:
+            if descriptor >= 0:
+                os.close(descriptor)
         text = raw.decode("utf-8")
         data = json.loads(
             text,
