@@ -15,6 +15,10 @@ jobs:
   windows-x64:
     name: Windows x64 · EXE + Setup
     runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,6 +38,10 @@ jobs:
           if ("v$Version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match VERSION $Version" }
       - name: Build Windows executables and installer
         shell: pwsh
+        env:
+          WINDOWS_SIGNING_CERT_BASE64: ${{ secrets.WINDOWS_SIGNING_CERT_BASE64 }}
+          WINDOWS_SIGNING_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERT_PASSWORD }}
+          WINDOWS_SIGNING_TIMESTAMP_URL: ${{ vars.WINDOWS_SIGNING_TIMESTAMP_URL }}
         run: .\packaging\build_windows_exe.ps1
       - name: Verify Windows release files
         shell: pwsh
@@ -43,6 +51,10 @@ jobs:
           foreach ($File in $Required) { if (-not (Test-Path $File)) { throw "Missing release file: $File" } }
           & "dist\builder-upt.exe" --version
           if ($LASTEXITCODE -ne 0) { throw "CLI smoke test failed" }
+      - name: Attest Windows executables and installer
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/*.exe
       - uses: actions/upload-artifact@v7
         with:
           name: Builder-UPT-windows-x64
