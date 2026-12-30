@@ -33,6 +33,7 @@ _RECEIPT_SCHEMA = "builder-upt.build-receipt.v1"
 _OUTPUT_TAIL_CHARS = 8_000
 _OUTPUT_QUEUE_LINES = 64
 _READ_CHUNK_CHARS = 8192
+MAX_BUILD_RECEIPT_BYTES = 64 * 1024 * 1024
 
 
 def default_cache_root() -> Path:
@@ -99,6 +100,10 @@ def _write_receipt(output_root: Path, receipt: dict[str, Any]) -> Path:
     payload = (
         json.dumps(sealed, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     ).encode("utf-8")
+    if len(payload) > MAX_BUILD_RECEIPT_BYTES:
+        raise BuildError(
+            f"Build receipt exceeds the {MAX_BUILD_RECEIPT_BYTES}-byte size limit"
+        )
 
     temporary_path: Path | None = None
     try:
@@ -349,6 +354,8 @@ def _validate_plan(plan: BuildPlan) -> None:
             raise SafetyError(f"Invalid argv for step {step.step_id}")
         if not isinstance(step.dependencies, (tuple, list)):
             raise SafetyError(f"Invalid dependencies for step {step.step_id}")
+        if len(step.dependencies) != len(set(step.dependencies)):
+            raise SafetyError(f"Step {step.step_id} contains duplicate dependency edges")
         for dependency in step.dependencies:
             if not isinstance(dependency, str) or dependency not in seen:
                 raise SafetyError(
