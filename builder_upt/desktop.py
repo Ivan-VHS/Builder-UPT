@@ -593,9 +593,18 @@ class BuilderWorkbench(tk.Tk):
         self.output_text.configure(text=f"OUTPUT  /  {output}")
         self.package_button.configure(state="normal")
         self.build_button.configure(state="disabled")
+        self.cancel_button.configure(state="disabled")
         self.plan = None
+        self.receipt = None
+        self._refresh_target_choices()
+        self._clear_steps()
+        self._populate_artifacts({})
+        self.safety_text.configure(
+            text=f"Shell: blocked by default\nConfirmation: required\nOutput: {output}\nTimeout: per-step manifest value"
+        )
+        self._set_pipeline("PLAN", {"INSPECT"})
         self._append(f"\nPROJECT  {self.project.root}\nDETECTED {self.project.kind}\nCACHE    {output}")
-        self.status_var.set("PROJECT INSPECTED  /  VALIDATE PLAN TO CONTINUE")
+        self.status_var.set("PROJECT INSPECTED  /  SELECT TARGET AND VALIDATE PLAN")
         self.release_status.configure(text="INSPECTED", fg=ACCENT)
         self.target_var.set(f"Detected: {self.project.kind}")
 
@@ -609,38 +618,87 @@ class BuilderWorkbench(tk.Tk):
             return
         try:
             self.manifest = load_manifest(path)
-            target = self.manifest["targets"][0]
+            targets = self.manifest["targets"]
+            selected_id = self.target_select_var.get().strip()
+            target = next((item for item in targets if item["target_id"] == selected_id), targets[0])
+            self.target_select_var.set(target["target_id"])
             self.plan = build_plan(self.manifest["project_id"], target, target["steps"])
-        except (BuilderError, KeyError, IndexError) as error:
+        except (BuilderError, KeyError, IndexError, StopIteration) as error:
             messagebox.showerror("Build plan rejected", str(error), parent=self)
             self.plan = None
+            self.build_button.configure(state="disabled")
+            self._clear_steps()
             return
+
+        self._clear_steps()
+        for step in self.plan.ordered_steps:
+            self.steps.insert(
+                "",
+                "end",
+                iid=step.step_id,
+                values=(
+                    step.step_id,
+                    ", ".join(step.dependencies) or "—",
+                    step.toolchain,
+                    f"{step.timeout_seconds}s",
+                ),
+            )
+        self.receipt = None
+        self._populate_artifacts({})
         self.build_button.configure(state="normal")
         self.release_status.configure(text="PLAN VALIDATED", fg=GREEN)
         self.target_var.set(f"Target: {self.plan.target_id}\nSteps: {len(self.plan.ordered_steps)}")
-        self.status_var.set("PLAN VALIDATED  /  AWAITING EXPLICIT BUILD CONFIRMATION")
-        self._append("\nPLAN VALIDATED — commands have not been run.")
-        for step in self.plan.ordered_steps:
-            self._append(f"  {step.step_id}: {' '.join(step.argv)}")
+        self.status_var.set("PLAN VALIDATED  /  REVIEW EXACT ARGUMENTS BEFORE BUILD")
+        self._set_pipeline("REVIEW", {"INSPECT", "PLAN"})
+        self.safety_text.configure(
+            text=f"Shell: blocked by default\nConfirmation: required\nOutput: {safe_output_root(default_cache_root(), self.project.root)}\nTimeout: {max(step.timeout_seconds for step in self.plan.ordered_steps)}s max per step"
+        )
+        self._append("\nPLAN VALIDATED — no command has been run. Inspect each step's argv below.")
+        if self.plan.ordered_steps:
+            first = self.plan.ordered_steps[0]
+            self.steps.selection_set(first.step_id)
+            self.steps.focus(first.step_id)
+            self._show_step_details()
 
     def start_build(self) -> None:
         if self.busy or not self.project or not self.plan:
             return
         output = safe_output_root(default_cache_root(), self.project.root)
-        if not messagebox.askyesno("Confirm build execution",
-                                   f"Run {len(self.plan.ordered_steps)} declared step(s)?\n\nOutput: {output}\n\nOnly direct argv commands will run.", parent=self):
+        command_review = "\n".join(
+            f"{step.step_id}: argv={json.dumps(list(step.argv), ensure_ascii=False)} · timeout={step.timeout_seconds}s"
+            for step in self.plan.ordered_steps
+        )
+        if len(command_review) > 2800:
+            command_review = command_review[:2800] + "\n… Full argument vectors remain available in the Step Details panel."
+        confirmation = (
+            f"Run {len(self.plan.ordered_steps)} declared step(s)?\n\n"
+            f"Output: {output}\nShell expansion: disabled\n"
+            f"Each step uses a direct argv array and its declared timeout.\n"
+            f"Process-tree cancellation is available while the build runs.\n\n"
+            f"{command_review}"
+        )
+        if not messagebox.askyesno("Review and confirm build execution", confirmation, parent=self):
             return
+        self.cancel_event.clear()
         self.busy = True
         self.build_button.configure(state="disabled")
+        self.cancel_button.configure(state="normal")
         self.status_var.set("BUILD RUNNING  /  SOURCE TREE UNCHANGED")
         self.release_status.configure(text="BUILDING", fg=ACCENT)
+        self._set_pipeline("BUILD", {"INSPECT", "PLAN", "REVIEW"})
         threading.Thread(target=self._build_worker, daemon=True).start()
 
     def _build_worker(self) -> None:
         assert self.project and self.plan
         try:
-            receipt = run_plan(self.plan, self.project.root, confirm=True, log=lambda line: self.events.put(("line", line)))
-            self.events.put(("done", json.dumps(receipt, indent=2, ensure_ascii=False)))
+            receipt = run_plan(
+                self.plan,
+                self.project.root,
+                confirm=True,
+                log=lambda line: self.events.put(("line", line)),
+                cancel_event=self.cancel_event,
+            )
+            self.events.put(("done", receipt))
         except Exception as error:
             self.events.put(("error", str(error)))
 
@@ -652,16 +710,43 @@ class BuilderWorkbench(tk.Tk):
                     self._append(value)
                 elif kind == "done":
                     self.busy = False
-                    self.status_var.set("BUILD SUCCEEDED  /  RECEIPT WRITTEN")
-                    self.release_status.configure(text="BUILD PASSED", fg=GREEN)
+                    self.cancel_button.configure(state="disabled")
                     self.build_button.configure(state="normal")
-                    self._append(value)
+                    self.receipt = value
+                    self._populate_artifacts(value)
+                    artifacts = value.get("artifacts", [])
+                    all_verified = bool(artifacts) and all(item.get("status") == "verified" for item in artifacts)
+                    if all_verified:
+                        self._set_pipeline("PACKAGE", {"INSPECT", "PLAN", "REVIEW", "BUILD", "VERIFY"})
+                        self.status_var.set("ARTIFACTS VERIFIED  /  RECEIPT WRITTEN")
+                        self.release_status.configure(text="ARTIFACTS VERIFIED", fg=GREEN)
+                    else:
+                        self._set_pipeline("VERIFY", {"INSPECT", "PLAN", "REVIEW", "BUILD"})
+                        self.status_var.set("BUILD SUCCEEDED  /  NO DECLARED ARTIFACTS TO VERIFY")
+                        self.release_status.configure(text="BUILD SUCCEEDED · NO OUTPUT CONTRACT", fg=ACCENT)
+                    self._append(json.dumps(value, indent=2, ensure_ascii=False))
                 else:
                     self.busy = False
-                    self.status_var.set("BUILD FAILED  /  SEE EXECUTION CONSOLE")
-                    self.release_status.configure(text="BUILD FAILED", fg=RED)
-                    self.build_button.configure(state="normal")
-                    self._append("ERROR  " + value)
+                    self.cancel_button.configure(state="disabled")
+                    self.build_button.configure(state="normal" if self.plan else "disabled")
+                    cancelled = "cancelled" in str(value).casefold()
+                    if cancelled:
+                        self.status_var.set("BUILD CANCELLED  /  PROCESS TREE STOPPED")
+                        self.release_status.configure(text="CANCELLED", fg=ACCENT)
+                    else:
+                        self.status_var.set("BUILD FAILED  /  SEE EXECUTION CONSOLE")
+                        self.release_status.configure(text="BUILD FAILED", fg=RED)
+                    self._set_pipeline("BUILD", {"INSPECT", "PLAN", "REVIEW"})
+                    if self.project:
+                        try:
+                            output = safe_output_root(default_cache_root(), self.project.root)
+                            receipt_path = output / "builder-upt-receipt.json"
+                            if receipt_path.is_file():
+                                self.receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+                                self._populate_artifacts(self.receipt)
+                        except (OSError, ValueError):
+                            pass
+                    self._append("ERROR  " + str(value))
         except queue.Empty:
             pass
         self.after(100, self._poll)
@@ -675,13 +760,46 @@ class BuilderWorkbench(tk.Tk):
         if not destination:
             return
         try:
-            from builder_upt.packaging import create_portable_zip
-            result = create_portable_zip(self.project.root, Path(destination))
+            from builder_upt.packaging import collect_files, create_portable_zip, write_checksums
+            source_root = self.project.root.resolve()
+            files = collect_files(source_root)
         except BuilderError as error:
             messagebox.showerror("Packaging failed", str(error), parent=self)
             return
-        self._append(f"\nPACKAGE CREATED  {result['path']}\nSHA-256  {result['sha256']}")
-        messagebox.showinfo("Portable package created", f"{result['path']}\n\nSHA-256: {result['sha256']}", parent=self)
+        preview = "\n".join(path.relative_to(source_root).as_posix() for path in files[:28])
+        if len(files) > 28:
+            preview += f"\n… and {len(files) - 28} more file(s)"
+        review = (
+            f"Create a portable archive from {source_root}?\n\n"
+            f"Eligible files: {len(files)}\nDestination: {destination}\n"
+            "Secrets, credentials, VCS directories, caches and symlinks are excluded.\n\n"
+            f"Included-file preview:\n{preview}"
+        )
+        if not messagebox.askyesno("Review package contents", review, parent=self):
+            return
+        try:
+            result = create_portable_zip(source_root, Path(destination))
+            checksum_file = write_checksums(Path(destination).parent)
+        except BuilderError as error:
+            messagebox.showerror("Packaging failed", str(error), parent=self)
+            return
+        completed = {"INSPECT"}
+        if self.plan:
+            completed.update({"PLAN", "REVIEW"})
+        if self.receipt and self.receipt.get("status") == "succeeded" and self.receipt.get("artifacts"):
+            completed.update({"BUILD", "VERIFY"})
+        completed.add("PACKAGE")
+        self._set_pipeline("PACKAGE", completed)
+        self._append(
+            f"\nPACKAGE CREATED  {result['path']}\n"
+            f"SHA-256  {result['sha256']}\n"
+            f"CHECKSUMS  {checksum_file}"
+        )
+        messagebox.showinfo(
+            "Portable package created",
+            f"{result['path']}\n\nSHA-256: {result['sha256']}\nChecksums: {checksum_file}",
+            parent=self,
+        )
 
 def main() -> int:
     """Launch the packaged Builder-UPT desktop workbench."""
