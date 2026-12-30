@@ -352,7 +352,10 @@ def _validate_plan(plan: BuildPlan) -> None:
             or not all(isinstance(item, str) and item.strip() for item in step.argv)
         ):
             raise SafetyError(f"Invalid argv for step {step.step_id}")
-        if not isinstance(step.dependencies, (tuple, list)):
+        if (
+            not isinstance(step.dependencies, (tuple, list))
+            or not all(isinstance(dependency, str) for dependency in step.dependencies)
+        ):
             raise SafetyError(f"Invalid dependencies for step {step.step_id}")
         if len(step.dependencies) != len(set(step.dependencies)):
             raise SafetyError(f"Step {step.step_id} contains duplicate dependency edges")
