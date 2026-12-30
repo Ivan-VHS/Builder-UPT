@@ -75,18 +75,10 @@ def _cmd_build(args: argparse.Namespace) -> int:
     data, plan = _load_plan(root, args.target)
     if not args.yes:
         raise BuilderError("Build not started. Use --yes after reviewing `builder-upt plan`.")
-    # Placeholder interpolation is deliberately constrained to known output token.
-    import dataclasses
-    output = Path(args.output).expanduser().resolve() if args.output else None
-    from .safety import safe_output_root
-    root_out = safe_output_root(default_cache_root(), root, output)
-    root_out.mkdir(parents=True, exist_ok=True)
-    steps = []
-    for step in plan.ordered_steps:
-        argv = tuple(part.replace("{output}", str(root_out)) for part in step.argv)
-        steps.append(dataclasses.replace(step, argv=argv))
-    plan = dataclasses.replace(plan, ordered_steps=tuple(steps))
-    receipt = run_plan(plan, root, output=root_out, confirm=True, log=print)
+    output = Path(args.output).expanduser() if args.output else None
+    # Keep the reviewed plan immutable. The executor expands only the two
+    # documented path tokens after deriving the safe external output root.
+    receipt = run_plan(plan, root, output=output, confirm=True, log=print)
     print(json.dumps(receipt, indent=2, ensure_ascii=False))
     return 0
 
