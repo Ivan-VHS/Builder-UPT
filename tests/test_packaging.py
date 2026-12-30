@@ -213,3 +213,23 @@ def test_package_and_checksum_roots_reject_symbolic_links(tmp_path):
         write_checksums(checksum_link)
     with pytest.raises(PackageError, match="Checksum root"):
         verify_checksums(checksum_link)
+
+
+
+def test_checksum_tree_enforces_per_file_and_total_byte_limits(tmp_path, monkeypatch):
+    import pytest
+    import builder_upt.packaging as packaging
+    from builder_upt.errors import PackageError
+
+    (tmp_path / "large.bin").write_bytes(b"1234")
+    monkeypatch.setattr(packaging, "MAX_FILE_BYTES", 3)
+    with pytest.raises(PackageError, match="1 GiB limit"):
+        packaging.write_checksums(tmp_path)
+
+    (tmp_path / "large.bin").unlink()
+    (tmp_path / "one.bin").write_bytes(b"123")
+    (tmp_path / "two.bin").write_bytes(b"456")
+    monkeypatch.setattr(packaging, "MAX_FILE_BYTES", 10)
+    monkeypatch.setattr(packaging, "MAX_PACKAGE_EXPANDED_BYTES", 5)
+    with pytest.raises(PackageError, match="2 GiB total-size"):
+        packaging.write_checksums(tmp_path)
