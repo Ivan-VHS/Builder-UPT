@@ -1,0 +1,70 @@
+{
+  "schema": "ivhs.ui-implementation-profile.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Builder-UPT",
+  "product": "Builder-UPT Project Foundry",
+  "status": "existing-native-ui",
+  "primary_surface": "desktop/builder_upt.py",
+  "renderer": {
+    "framework": "Tk/ttk native desktop",
+    "language": "Python",
+    "platform": "Desktop Python application; target toolchains are detected independently",
+    "maturity": "implemented"
+  },
+  "supporting_stack": [
+    "Python 3.11+",
+    "Tk/ttk",
+    "threading + event queue",
+    "JSON manifests",
+    "PyInstaller optional packaging"
+  ],
+  "shared_contracts": [
+    "Ivan-VHS/Reaper:docs/UI_ECOSYSTEM_REWORK_V1.md",
+    "Ivan-VHS/Reaper:schemas/ivhs-ui-implementation-profile.v1.schema.json",
+    "BUILDER-UPT-MANIFEST.json",
+    "build plan and execution receipt contracts"
+  ],
+  "reuse_from": [
+    {
+      "repository": "Ivan-VHS/Pytyliki",
+      "contract": "bounded host and toolchain diagnostics where explicitly exposed",
+      "mode": "versioned-data"
+    },
+    {
+      "repository": "Ivan-VHS/Reaper",
+      "contract": "command palette and capability-gated action grammar",
+      "mode": "policy"
+    },
+    {
+      "repository": "Ivan-VHS/SAM",
+      "contract": "truthful status and auditable receipt vocabulary",
+      "mode": "versioned-data"
+    }
+  ],
+  "owned_surfaces": [
+    "project detection",
+    "toolchain inventory",
+    "manifest editor",
+    "build plan preview",
+    "execution log",
+    "verification report",
+    "release package"
+  ],
+  "guardrails": [
+    "The plan must be shown before executing commands.",
+    "Keep output paths within the selected safe root.",
+    "Run builds off the UI thread and deliver results through the event queue.",
+    "A successful process exit is not a verified release until package checks pass."
+  ],
+  "next_steps": [
+    "Rebalance the current window into project/toolchain navigation, plan workspace and execution/receipt inspector.",
+    "Add cancellable task progress and structured diagnostics without blocking Tk's event loop.",
+    "Introduce a theme adapter only if it preserves the standard Tk runtime and package smoke tests."
+  ],
+  "validation": [
+    "Run the complete pytest suite.",
+    "Test worker cancellation, failed toolchain detection and malformed manifests.",
+    "Test safe-output-root and package receipt verification.",
+    "Smoke-test frozen app startup and keyboard shortcuts."
+  ]
+}
