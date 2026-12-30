@@ -23,8 +23,8 @@ jobs:
       - name: Download published release assets
         shell: pwsh
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ inputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:RELEASE_TAG)) {
             throw "A release tag is required."
@@ -52,12 +52,12 @@ jobs:
         id: signing
         shell: pwsh
         env:
-          AZURE_CLIENT_ID: \${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_TENANT_ID: \${{ secrets.AZURE_TENANT_ID }}
-          AZURE_SUBSCRIPTION_ID: \${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          SIGNING_ENDPOINT: \${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
-          SIGNING_ACCOUNT: \${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
-          SIGNING_PROFILE: \${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          SIGNING_ENDPOINT: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          SIGNING_ACCOUNT: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          SIGNING_PROFILE: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
         run: |
           $ready = (
             -not [string]::IsNullOrWhiteSpace($env:AZURE_CLIENT_ID) -and
@@ -89,18 +89,18 @@ jobs:
         if: steps.signing.outputs.ready == 'true' && steps.signing.outputs.has_pe == 'true'
         uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
-          client-id: \${{ secrets.AZURE_CLIENT_ID }}
-          tenant-id: \${{ secrets.AZURE_TENANT_ID }}
-          subscription-id: \${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
       - name: Sign Windows release binaries
         if: steps.signing.outputs.ready == 'true' && steps.signing.outputs.has_pe == 'true'
         uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
-          endpoint: \${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
-          signing-account-name: \${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
-          certificate-profile-name: \${{ vars.ARTIFACT_SIGNING_PROFILE }}
-          files-folder: \${{ github.workspace }}\release-assets
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\release-assets
           files-folder-filter: exe,dll,msi,msix,sys
           files-folder-recurse: false
           file-digest: SHA256
@@ -131,10 +131,10 @@ jobs:
       - name: Create release verification report and SHA-256 manifest
         shell: pwsh
         env:
-          RELEASE_TAG: \${{ inputs.release_tag }}
-          SIGNING_READY: \${{ steps.signing.outputs.ready }}
-          SIGNING_HAS_PE: \${{ steps.signing.outputs.has_pe }}
-          VERIFIED_COUNT: \${{ steps.verify.outputs.verified_count }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          SIGNING_READY: ${{ steps.signing.outputs.ready }}
+          SIGNING_HAS_PE: ${{ steps.signing.outputs.has_pe }}
+          VERIFIED_COUNT: ${{ steps.verify.outputs.verified_count }}
         run: |
           $assetRoot = Join-Path $env:GITHUB_WORKSPACE "release-assets"
           $extensions = @(".exe", ".dll", ".msi", ".msix", ".sys")
@@ -206,8 +206,8 @@ jobs:
       - name: Upload signed binaries and verification evidence to the release
         shell: pwsh
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_TAG: \${{ inputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           $assetRoot = Join-Path $env:GITHUB_WORKSPACE "release-assets"
           $uploadFiles = @(Get-ChildItem -LiteralPath $assetRoot -File | ForEach-Object { $_.FullName })
