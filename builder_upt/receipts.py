@@ -1,14 +1,210 @@
 from __future__ import annotations
+
+import hashlib
+import json
+import re
+import uuid
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
-def verify_artifact_receipt(expected: dict[str, Any], actual: dict[str, Any]) -> tuple[str, str]:
-    """Compare a declared artifact identity, target and digest with a verified receipt."""
+from .errors import PackageError
+from .safety import validate_relative_artifact
+
+_RECEIPT_SCHEMA = "builder-upt.build-receipt.v1"
+_MAX_RECEIPT_BYTES = 16 * 1024 * 1024
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+_VALID_STEP_STATES = {"success", "failed", "timeout", "launch_error"}
+
+
+def verify_artifact_receipt(
+    expected: dict[str, Any],
+    actual: dict[str, Any],
+) -> tuple[str, str]:
+    """Compare an expected artifact contract with one verified receipt row."""
+    if not isinstance(expected, dict) or not isinstance(actual, dict):
+        return "mismatch", "artifact receipt values must be objects"
     if expected.get("artifact_id") != actual.get("artifact_id"):
         return "mismatch", "artifact identity differs"
     if expected.get("target_id") != actual.get("target_id"):
         return "mismatch", "target identity differs"
-    if expected.get("digest") != actual.get("digest"):
-        return "mismatch", "artifact digest differs"
     if actual.get("status") != "verified":
         return "pending", "artifact receipt is not verified"
+    if expected.get("digest") != actual.get("digest"):
+        return "mismatch", "artifact digest differs"
     return "ok", "artifact receipt matches the declared build contract"
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise PackageError(f"Build receipt has a duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _parse_timestamp(value: Any, field: str) -> datetime:
+    if not isinstance(value, str) or not value or len(value) > 64:
+        raise PackageError(f"Build receipt {field} timestamp is invalid")
+    try:
+        normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError as exc:
+        raise PackageError(f"Build receipt {field} timestamp is invalid") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise PackageError(f"Build receipt {field} timestamp must include a timezone")
+    return parsed
+
+
+def verify_build_receipt(
+    receipt_path: Path,
+    *,
+    output_root: Path | None = None,
+    verify_artifacts: bool = True,
+) -> dict[str, Any]:
+    """Verify a receipt checksum, plan binding, step states and artifact bytes.
+
+    The receipt checksum detects accidental corruption; it is not a signature
+    and does not authenticate who produced the receipt.
+    """
+    source = receipt_path.expanduser()
+    if source.is_symlink() or not source.is_file():
+        raise PackageError("Build receipt must be a regular, non-symlink file")
+    if source.stat().st_size > _MAX_RECEIPT_BYTES:
+        raise PackageError("Build receipt exceeds the 16 MiB size limit")
+    try:
+        raw = source.read_bytes()
+        if len(raw) > _MAX_RECEIPT_BYTES:
+            raise PackageError("Build receipt exceeds the 16 MiB size limit")
+        receipt = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=lambda value: (_ for _ in ()).throw(
+                PackageError(f"Non-standard receipt numeric constant: {value}")
+            ),
+        )
+    except PackageError:
+        raise
+    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise PackageError(f"Cannot read build receipt: {exc}") from exc
+
+    if not isinstance(receipt, dict) or receipt.get("schema") != _RECEIPT_SCHEMA:
+        raise PackageError("Unsupported or malformed build receipt")
+    if receipt.get("status") not in {"succeeded", "failed"}:
+        raise PackageError("Build receipt has an unsupported status")
+
+    run_id = receipt.get("run_id")
+    try:
+        uuid.UUID(run_id)
+    except (TypeError, ValueError, AttributeError) as exc:
+        raise PackageError("Build receipt run_id is not a UUID") from exc
+
+    plan_sha = receipt.get("plan_sha256")
+    if not isinstance(plan_sha, str) or not _SHA256.fullmatch(plan_sha):
+        raise PackageError("Build receipt plan_sha256 is malformed")
+
+    started = _parse_timestamp(receipt.get("started_at"), "started_at")
+    finished = _parse_timestamp(receipt.get("finished_at"), "finished_at")
+    if finished < started:
+        raise PackageError("Build receipt finished_at precedes started_at")
+
+    expected_digest = receipt.get("receipt_sha256")
+    if not isinstance(expected_digest, str) or not _SHA256.fullmatch(expected_digest):
+        raise PackageError("Build receipt checksum is missing or malformed")
+    payload = dict(receipt)
+    payload.pop("receipt_sha256", None)
+    actual_digest = hashlib.sha256(
+        json.dumps(
+            payload,
+            sort_keys=True,
+            ensure_ascii=False,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode("utf-8")
+    ).hexdigest()
+    if actual_digest != expected_digest:
+        raise PackageError("Build receipt SHA-256 checksum mismatch")
+
+    steps = receipt.get("steps")
+    artifacts = receipt.get("artifacts")
+    if not isinstance(steps, list) or len(steps) > 512:
+        raise PackageError("Build receipt steps must be an array of at most 512 entries")
+    if not isinstance(artifacts, list) or len(artifacts) > 20_000:
+        raise PackageError("Build receipt artifacts must be a bounded array")
+
+    seen_steps: set[str] = set()
+    for step in steps:
+        if not isinstance(step, dict):
+            raise PackageError("Build receipt contains a malformed step entry")
+        step_id = step.get("step_id")
+        status = step.get("status")
+        if not isinstance(step_id, str) or not step_id or step_id in seen_steps:
+            raise PackageError("Build receipt contains a missing or duplicate step ID")
+        if status not in _VALID_STEP_STATES:
+            raise PackageError(f"Build receipt has an invalid status for step {step_id}")
+        seen_steps.add(step_id)
+
+    if receipt["status"] == "succeeded" and (
+        not steps or any(step.get("status") != "success" for step in steps)
+    ):
+        raise PackageError("Successful receipt contains a non-successful build step")
+
+    verified_artifacts = 0
+    root = (output_root or source.parent).expanduser().resolve()
+    seen_artifacts: set[str] = set()
+    for item in artifacts:
+        if not isinstance(item, dict):
+            raise PackageError("Build receipt contains a malformed artifact entry")
+        if item.get("status") != "verified":
+            raise PackageError("Build receipt contains an artifact that is not verified")
+        relative = item.get("path")
+        artifact_id = item.get("artifact_id")
+        step_id = item.get("step_id")
+        size = item.get("size")
+        digest = item.get("digest")
+        if (
+            not isinstance(relative, str)
+            or relative != artifact_id
+            or not isinstance(step_id, str)
+            or step_id not in seen_steps
+            or type(size) is not int
+            or size < 0
+            or not isinstance(digest, str)
+            or not _SHA256.fullmatch(digest)
+        ):
+            raise PackageError("Build receipt contains an invalid artifact declaration")
+        key = relative.casefold()
+        if key in seen_artifacts:
+            raise PackageError(f"Build receipt contains a duplicate artifact path: {relative}")
+        seen_artifacts.add(key)
+
+        if verify_artifacts:
+            path = validate_relative_artifact(root, relative)
+            if not path.is_file():
+                raise PackageError(f"Receipt artifact is missing: {relative}")
+            actual_size = path.stat().st_size
+            if actual_size != size:
+                raise PackageError(f"Receipt artifact size mismatch: {relative}")
+            actual_sha = hashlib.sha256()
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    actual_sha.update(chunk)
+            if actual_sha.hexdigest() != digest:
+                raise PackageError(f"Receipt artifact SHA-256 mismatch: {relative}")
+        verified_artifacts += 1
+
+    if receipt["status"] == "succeeded" and not artifacts and any(
+        item.get("status") != "success" for item in steps
+    ):
+        raise PackageError("Build receipt is internally inconsistent")
+
+    return {
+        "valid": True,
+        "status": receipt["status"],
+        "run_id": run_id,
+        "plan_sha256": plan_sha,
+        "receipt_sha256": actual_digest,
+        "steps": len(steps),
+        "artifacts_verified": verified_artifacts,
+    }
