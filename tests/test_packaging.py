@@ -137,3 +137,16 @@ def test_package_file_count_limit_is_enforced(tmp_path, monkeypatch):
     with pytest.raises(PackageError, match="file limit"):
         create_portable_zip(source, tmp_path / "release.zip")
     assert not (tmp_path / "release.zip").exists()
+
+
+
+def test_checksum_writer_rejects_manifests_larger_than_verifier_limit(tmp_path, monkeypatch):
+    import pytest
+    import builder_upt.packaging as packaging
+    from builder_upt.errors import PackageError
+
+    (tmp_path / "payload.bin").write_bytes(b"payload")
+    monkeypatch.setattr(packaging, "MAX_MANIFEST_BYTES", 16)
+    with pytest.raises(PackageError, match="verification limit"):
+        packaging.write_checksums(tmp_path)
+    assert not (tmp_path / "SHA256SUMS.txt").exists()
