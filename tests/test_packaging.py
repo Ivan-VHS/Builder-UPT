@@ -233,3 +233,14 @@ def test_checksum_tree_enforces_per_file_and_total_byte_limits(tmp_path, monkeyp
     monkeypatch.setattr(packaging, "MAX_PACKAGE_EXPANDED_BYTES", 5)
     with pytest.raises(PackageError, match="2 GiB total-size"):
         packaging.write_checksums(tmp_path)
+
+
+
+def test_package_manifest_defaults_to_canonical_application_version(tmp_path):
+    from builder_upt import __version__
+
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "app.txt").write_text("package version", encoding="utf-8")
+    report = create_portable_zip(source, tmp_path / "app.zip")
+    assert report["manifest"]["version"] == __version__
