@@ -77,9 +77,11 @@ The desktop entry point is \`desktop/builder_upt.py\`. Packaging helpers for por
 ## Development
 
 ~~~bash
-python -m pip install -e ".[freeze]"
+python -m pip install -e ".[test,freeze]"
 python -m pytest
 ~~~
+
+GitHub Actions runs Python 3.11, 3.12 and 3.13 on Ubuntu and Windows, including the test extra and wheel builds. This describes the CI matrix only; check the exact commit's checks for its result and do not infer that every external toolchain or desktop host has been validated.
 
 ## Contributing and license
 

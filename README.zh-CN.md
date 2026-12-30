@@ -77,9 +77,11 @@ Builder-UPT 不会默认为用户授予执行构建的权限。项目清单定�
 ## 开发
 
 ~~~bash
-python -m pip install -e ".[freeze]"
+python -m pip install -e ".[test,freeze]"
 python -m pytest
 ~~~
+
+GitHub Actions 会在 Ubuntu 和 Windows 上针对 Python 3.11、3.12、3.13 运行测试并构建 wheel，同时验证 test extra。这只是 CI 覆盖矩阵；请查看对应 commit 的实际检查结果，不要据此推断所有外部 toolchain 或桌面主机均已验证。
 
 ## 参与和许可证
 
