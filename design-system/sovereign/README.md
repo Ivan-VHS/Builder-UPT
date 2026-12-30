@@ -1,23 +1,22 @@
-# Sovereign UI System
+# Sovereign native appearance system
 
-This repository carries the local versioned appearance layer for the Ivan-VHS
-ecosystem. It is self-contained and does not pull remote fonts or assets.
+Builder-UPT uses native desktop controls only. Browser-specific style adapters
+are intentionally not shipped in this repository.
 
-- `sovereign.tokens.json`: canonical design tokens.
-- `sovereign.css`: opt-in browser theme and reusable `.sv-*` components.
-- `sovereign.qss`: Qt Widgets stylesheet.
-- `sovereign_tk.py`: Tk/ttk adapter.
+- `sovereign.tokens.json`: semantic appearance tokens.
+- `sovereign.qss`: native Qt Widgets stylesheet for Qt host integrations.
+- `sovereign_tk.py`: Tk/ttk theme adapter used by
+  `builder_upt.desktop`.
 
-HTML: link `sovereign.css` after the product stylesheet and add
-`data-sovereign` to the outer application shell. Existing variable-driven
-surfaces inherit the shared palette while workflows remain product-owned.
+The native Tk adapter is imported by the desktop application from this
+directory and applied to the existing widget tree. Product-specific widget
+styles remain in `builder_upt/desktop.py`.
 
-Qt: load `sovereign.qss` using `QApplication::setStyleSheet()`; mark primary
-buttons with dynamic property `primary=true`.
+## Visual contract
 
-Tk: add this directory to `sys.path`, import `apply_sovereign_theme`, and call
-it on the existing root before product-specific named styles.
+Cobalt and amber accents, dark graphite surfaces, readable typography,
+semantic status colors, visible keyboard focus, consistent control density,
+and accessible disabled/selection states.
 
-Visual contract: noir canvas, graphite surfaces, white-first hierarchy,
-signal-yellow primary actions, semantic status colors, 4 px spacing scale,
-44 px minimum target, visible focus, and reduced-motion support.
+No HTML, CSS, JavaScript, WebView or browser runtime is part of the Builder-UPT
+application.
