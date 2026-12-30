@@ -80,3 +80,58 @@ def test_control_characters_in_artifact_path_are_rejected(tmp_path):
     for control in (chr(0), chr(10), chr(127)):
         with pytest.raises(SafetyError):
             validate_relative_artifact(tmp_path, "build" + control + "artifact.bin")
+
+
+
+def test_build_environment_is_an_allowlist_not_an_ambient_environment():
+    env = clean_environment({
+        "PATH": "/usr/bin",
+        "HOME": "/home/test",
+        "SystemRoot": "C:/Windows",
+        "GITHUB_TOKEN": "ghp_very-secret",
+        "AWS_SECRET_ACCESS_KEY": "aws-secret",
+        "NPM_TOKEN": "npm-secret",
+        "LD_PRELOAD": "evil.so",
+        "PYTHONPATH": "/tmp/inject",
+        "RANDOM_PRIVATE_SETTING": "keep-me-out",
+    })
+    assert env["PATH"] == "/usr/bin"
+    assert env["HOME"] == "/home/test"
+    assert "SystemRoot" in env
+    assert "GITHUB_TOKEN" not in env
+    assert "AWS_SECRET_ACCESS_KEY" not in env
+    assert "NPM_TOKEN" not in env
+    assert "LD_PRELOAD" not in env
+    assert "PYTHONPATH" not in env
+    assert "RANDOM_PRIVATE_SETTING" not in env
+    assert env["GIT_TERMINAL_PROMPT"] == "0"
+
+
+def test_artifact_symlink_and_symlink_parent_are_rejected(tmp_path):
+    root = tmp_path / "output"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    target = outside / "payload.bin"
+    target.write_text("outside", encoding="utf-8")
+
+    direct_link = root / "direct.bin"
+    try:
+        direct_link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable")
+    with pytest.raises(SafetyError, match="symbolic link"):
+        validate_relative_artifact(root, "direct.bin")
+
+    linked_directory = root / "linked"
+    linked_directory.symlink_to(outside, target_is_directory=True)
+    with pytest.raises(SafetyError, match="symbolic link"):
+        validate_relative_artifact(root, "linked/payload.bin")
+
+
+def test_artifact_reserved_and_prefix_conflict_paths_are_rejected(tmp_path):
+    from builder_upt.safety import validate_relative_artifact_name
+
+    with pytest.raises(SafetyError, match="reserved"):
+        validate_relative_artifact_name("builder-upt-receipt.json")
+    assert validate_relative_artifact_name("release/app.bin") == "release/app.bin"
