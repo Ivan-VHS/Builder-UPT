@@ -1,0 +1,221 @@
+name: Reusable Release Trust
+
+on:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Published GitHub Release tag to verify and update
+        required: true
+        type: string
+
+jobs:
+  release-trust:
+    name: Sign, verify and attest release assets
+    runs-on: windows-2025
+    environment: release-signing
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - name: Download published release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ inputs.release_tag }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:RELEASE_TAG)) {
+            throw "A release tag is required."
+          }
+
+          $assetRoot = Join-Path $env:GITHUB_WORKSPACE "release-assets"
+          if (Test-Path $assetRoot) {
+            Remove-Item -LiteralPath $assetRoot -Recurse -Force
+          }
+          New-Item -ItemType Directory -Path $assetRoot | Out-Null
+
+          gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --dir $assetRoot
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not download assets for release $env:RELEASE_TAG."
+          }
+
+          $assets = @(Get-ChildItem -LiteralPath $assetRoot -File)
+          if ($assets.Count -eq 0) {
+            throw "The selected release contains no downloadable assets."
+          }
+
+          Write-Host "Downloaded $($assets.Count) release asset(s)."
+
+      - name: Detect signing configuration and Windows binaries
+        id: signing
+        shell: pwsh
+        env:
+          AZURE_CLIENT_ID: \${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: \${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: \${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          SIGNING_ENDPOINT: \${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          SIGNING_ACCOUNT: \${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          SIGNING_PROFILE: \${{ vars.ARTIFACT_SIGNING_PROFILE }}
+        run: |
+          $ready = (
+            -not [string]::IsNullOrWhiteSpace($env:AZURE_CLIENT_ID) -and
+            -not [string]::IsNullOrWhiteSpace($env:AZURE_TENANT_ID) -and
+            -not [string]::IsNullOrWhiteSpace($env:AZURE_SUBSCRIPTION_ID) -and
+            -not [string]::IsNullOrWhiteSpace($env:SIGNING_ENDPOINT) -and
+            -not [string]::IsNullOrWhiteSpace($env:SIGNING_ACCOUNT) -and
+            -not [string]::IsNullOrWhiteSpace($env:SIGNING_PROFILE)
+          )
+
+          $extensions = @(".exe", ".dll", ".msi", ".msix", ".sys")
+          $assetRoot = Join-Path $env:GITHUB_WORKSPACE "release-assets"
+          $peFiles = @(Get-ChildItem -LiteralPath $assetRoot -File | Where-Object {
+            $extensions -contains $_.Extension.ToLowerInvariant()
+          })
+
+          "ready=$($ready.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "has_pe=$(([bool]($peFiles.Count -gt 0)).ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "pe_count=$($peFiles.Count)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          if (-not $ready) {
+            Write-Host "::notice::Artifact Signing is not configured. No Authenticode signature will be added."
+          }
+          if ($peFiles.Count -eq 0) {
+            Write-Host "::notice::No loose Windows PE assets were found. Executables embedded in archives must be signed before packaging."
+          }
+
+      - name: Authenticate to Azure with GitHub OIDC
+        if: steps.signing.outputs.ready == 'true' && steps.signing.outputs.has_pe == 'true'
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: \${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: \${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: \${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign Windows release binaries
+        if: steps.signing.outputs.ready == 'true' && steps.signing.outputs.has_pe == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: \${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: \${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: \${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files-folder: \${{ github.workspace }}\release-assets
+          files-folder-filter: exe,dll,msi,msix,sys
+          files-folder-recurse: false
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Verify Authenticode signatures
+        id: verify
+        if: steps.signing.outputs.ready == 'true' && steps.signing.outputs.has_pe == 'true'
+        shell: pwsh
+        run: |
+          $extensions = @(".exe", ".dll", ".msi", ".msix", ".sys")
+          $assetRoot = Join-Path $env:GITHUB_WORKSPACE "release-assets"
+          $peFiles = @(Get-ChildItem -LiteralPath $assetRoot -File | Where-Object {
+            $extensions -contains $_.Extension.ToLowerInvariant()
+          })
+
+          foreach ($file in $peFiles) {
+            $signature = Get-AuthenticodeSignature -FilePath $file.FullName
+            if ($signature.Status -ne [System.Management.Automation.SignatureStatus]::Valid) {
+              throw "Authenticode verification failed for $($file.Name): $($signature.Status) $($signature.StatusMessage)"
+            }
+            Write-Host "Verified: $($file.Name) — $($signature.SignerCertificate.Subject)"
+          }
+
+          "verified_count=$($peFiles.Count)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Create release verification report and SHA-256 manifest
+        shell: pwsh
+        env:
+          RELEASE_TAG: \${{ inputs.release_tag }}
+          SIGNING_READY: \${{ steps.signing.outputs.ready }}
+          SIGNING_HAS_PE: \${{ steps.signing.outputs.has_pe }}
+          VERIFIED_COUNT: \${{ steps.verify.outputs.verified_count }}
+        run: |
+          $assetRoot = Join-Path $env:GITHUB_WORKSPACE "release-assets"
+          $extensions = @(".exe", ".dll", ".msi", ".msix", ".sys")
+          $assets = @()
+
+          foreach ($file in (Get-ChildItem -LiteralPath $assetRoot -File | Sort-Object Name)) {
+            $isPe = $extensions -contains $file.Extension.ToLowerInvariant()
+            $authenticodeStatus = "not-applicable"
+            $signer = $null
+
+            if ($isPe) {
+              $signature = Get-AuthenticodeSignature -FilePath $file.FullName
+              $authenticodeStatus = [string]$signature.Status
+              if ($signature.SignerCertificate) {
+                $signer = $signature.SignerCertificate.Subject
+              }
+            }
+
+            $assets += [ordered]@{
+              name = $file.Name
+              size_bytes = $file.Length
+              sha256 = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+              authenticode_status = $authenticodeStatus
+              signer = $signer
+            }
+          }
+
+          $peCount = @($assets | Where-Object { $_.authenticode_status -ne "not-applicable" }).Count
+          if ($env:SIGNING_READY -eq "true" -and $env:SIGNING_HAS_PE -eq "true") {
+            $authenticodeState = "signed-and-verified"
+          } elseif ($peCount -gt 0) {
+            $authenticodeState = "not-configured"
+          } else {
+            $authenticodeState = "no-loose-windows-binaries"
+          }
+
+          $report = [ordered]@{
+            schema = "https://github.com/Ivan-VHS/Builder-UPT/attestation-types/release-verification/v1"
+            repository = $env:GITHUB_REPOSITORY
+            release_tag = $env:RELEASE_TAG
+            source_commit = $env:GITHUB_SHA
+            workflow_run = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+            created_utc = (Get-Date).ToUniversalTime().ToString("o")
+            authenticode = [ordered]@{
+              state = $authenticodeState
+              verified_windows_binary_count = [int]($env:VERIFIED_COUNT -as [int])
+              archive_contents_scanned = $false
+            }
+            assets = @($assets)
+          }
+
+          $report | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $assetRoot "RELEASE-TRUST.json") -Encoding utf8
+
+          $manifestLines = foreach ($file in (Get-ChildItem -LiteralPath $assetRoot -File | Where-Object {
+            $_.Name -ne "SHA256SUMS.txt"
+          } | Sort-Object Name)) {
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($file.Name)"
+          }
+          $manifestLines | Set-Content -LiteralPath (Join-Path $assetRoot "SHA256SUMS.txt") -Encoding ascii
+
+      - name: Create signed GitHub release-verification attestation
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: release-assets/*
+          predicate-type: https://github.com/Ivan-VHS/Builder-UPT/attestation-types/release-verification/v1
+          predicate-path: release-assets/RELEASE-TRUST.json
+
+      - name: Upload signed binaries and verification evidence to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_TAG: \${{ inputs.release_tag }}
+        run: |
+          $assetRoot = Join-Path $env:GITHUB_WORKSPACE "release-assets"
+          $uploadFiles = @(Get-ChildItem -LiteralPath $assetRoot -File | ForEach-Object { $_.FullName })
+          if ($uploadFiles.Count -eq 0) {
+            throw "No release assets are available to upload."
+          }
+
+          gh release upload $env:RELEASE_TAG @uploadFiles --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) {
+            throw "Could not update release $env:RELEASE_TAG with signed assets and verification evidence."
+          }
