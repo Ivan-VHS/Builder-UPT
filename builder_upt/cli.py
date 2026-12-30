@@ -13,7 +13,8 @@ from .doctor import diagnostics
 from .errors import BuilderError
 from .executor import run_plan, project_cache_path, default_cache_root
 from .manifest import load_manifest, write_starter_manifest
-from .packaging import create_portable_zip, write_checksums
+from .packaging import create_portable_zip, verify_portable_zip, write_checksums, verify_checksums
+from .receipts import verify_build_receipt
 from .planner import build_plan
 from .runtime_governor import RuntimeSnapshot, heat_band, worker_budget, retry_delay_ms, POLL_INTERVAL_MS
 
@@ -103,11 +104,29 @@ def _cmd_package(args: argparse.Namespace) -> int:
     target_platform = safe_label(args.platform, platform.system().lower())
     target_arch = safe_label(args.arch, platform.machine().lower())
     target = output_dir / f"{package_name}-{version}-{target_platform}-{target_arch}.zip"
-    result = create_portable_zip(source, target, product_name=package_name, version=version,
-                                 platform=target_platform, arch=target_arch)
+    result = create_portable_zip(
+        source,
+        target,
+        product_name=package_name,
+        version=version,
+        platform=target_platform,
+        arch=target_arch,
+        reproducible=args.reproducible,
+    )
     write_checksums(output_dir)
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0
+
+def _cmd_verify(args: argparse.Namespace) -> int:
+    if args.receipt is not None:
+        report = verify_build_receipt(args.receipt)
+    elif args.package is not None:
+        report = verify_portable_zip(args.package)
+    else:
+        report = verify_checksums(args.checksums)
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0
+
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
     print(json.dumps(diagnostics(), indent=2, ensure_ascii=False))
@@ -176,7 +195,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", default="0.1.0")
     p.add_argument("--platform", default=platform.system().lower())
     p.add_argument("--arch", default=platform.machine().lower())
+    p.add_argument(
+        "--reproducible",
+        action="store_true",
+        help="Create byte-identical ZIP output for identical files and metadata",
+    )
     p.set_defaults(func=_cmd_package)
+    p = sub.add_parser("verify", help="Verify build receipts, portable archives or checksum trees")
+    verify_group = p.add_mutually_exclusive_group(required=True)
+    verify_group.add_argument("--receipt", type=Path, help="Verify a build receipt and its artifact bytes")
+    verify_group.add_argument("--package", type=Path, help="Verify a Builder-UPT portable ZIP")
+    verify_group.add_argument("--checksums", type=Path, help="Verify SHA256SUMS.txt and the recursive file tree")
+    p.set_defaults(func=_cmd_verify)
     p = sub.add_parser("doctor", help="Report host and installed toolchains")
     p.set_defaults(func=_cmd_doctor)
     p = sub.add_parser("runtime", help="Evaluate runtime load policy from an explicit host snapshot")
