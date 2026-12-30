@@ -35,3 +35,7 @@ For changes to command execution, manifests, packaging, or filesystem handling, 
 
 ## Pull requests
 Explain the motivation, scope, compatibility impact, and verification performed. Do not claim a platform or toolchain is supported unless it has been tested or the limitation is documented.
+
+## Shared Ivan-VHS style contract
+
+Apply the shared [Ivan-VHS / Infernal Systems Manifesto](IVAN_VHS_STYLE_MANIFESTO.md) and repository [AI context](SYSTEM_CONTEXT.prompt). This shared layer supplements, and never weakens, this repository's local architecture, safety, security, licensing, API/ABI, source-of-truth and verification requirements. Reuse existing capabilities before introducing new subsystems; keep side effects, resource limits and maturity evidence explicit; update tests and documentation with affected contracts.
