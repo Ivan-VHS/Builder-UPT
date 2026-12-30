@@ -151,7 +151,10 @@ def test_cli_build_receipt_uses_the_exact_reviewed_plan_fingerprint(tmp_path, ca
         yes=True,
     )
     assert _cmd_build(args) == 0
-    receipt = json.loads(capsys.readouterr().out)
+    rendered = capsys.readouterr().out
+    receipt_start = rendered.find("{\n")
+    assert receipt_start >= 0
+    receipt = json.loads(rendered[receipt_start:])
     assert receipt["plan_sha256"] == expected_fingerprint
     assert receipt["status"] == "succeeded"
 
