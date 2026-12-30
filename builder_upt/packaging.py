@@ -348,7 +348,10 @@ def create_portable_zip(
     if any(path.stat().st_size > MAX_FILE_BYTES for path in files):
         raise PackageError("A package input file exceeds the 1 GiB per-file limit")
 
-    target = destination.expanduser().resolve()
+    destination_path = destination.expanduser()
+    if destination_path.is_symlink():
+        raise PackageError("Package destination must not be a symbolic link")
+    target = destination_path.resolve()
     if target == source_root or source_root in target.parents:
         raise PackageError("Package archive must be written outside the source tree")
     if target == Path(target.anchor):
@@ -381,6 +384,7 @@ def create_portable_zip(
         ) as placeholder:
             temporary_path = Path(placeholder.name)
 
+        written_total = 0
         with zipfile.ZipFile(
             temporary_path,
             "w",
@@ -412,9 +416,9 @@ def create_portable_zip(
                             size += len(chunk)
                             if size > MAX_FILE_BYTES:
                                 raise PackageError(f"Source file grew beyond the size limit: {relative}")
-                            if sum_size := (total_source_bytes - source_metadata.st_size + size):
-                                if sum_size > MAX_PACKAGE_EXPANDED_BYTES:
-                                    raise PackageError("Package exceeds the 2 GiB expanded-size limit")
+                            written_total += len(chunk)
+                            if written_total > MAX_PACKAGE_EXPANDED_BYTES:
+                                raise PackageError("Package exceeds the 2 GiB expanded-size limit")
                             digest.update(chunk)
                             target_stream.write(chunk)
                     manifest_files.append({
@@ -543,6 +547,7 @@ def verify_checksums(directory: Path) -> dict[str, Any]:
         raise PackageError(f"Cannot read SHA256SUMS.txt: {exc}") from exc
 
     declared: dict[str, str] = {}
+    folded_paths: set[str] = set()
     for line_number, line in enumerate(lines, start=1):
         if not line:
             continue
@@ -552,8 +557,9 @@ def verify_checksums(directory: Path) -> dict[str, Any]:
         if not _SHA256.fullmatch(digest) or not _safe_archive_path(relative):
             raise PackageError(f"Malformed checksum entry at line {line_number}")
         folded = relative.casefold()
-        if any(existing.casefold() == folded for existing in declared):
+        if folded in folded_paths:
             raise PackageError(f"Duplicate checksum path: {relative}")
+        folded_paths.add(folded)
         declared[relative] = digest
 
     actual_files = dict(_checksum_files(root))
