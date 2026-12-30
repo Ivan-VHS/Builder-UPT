@@ -6,34 +6,52 @@ import os
 import queue
 import signal
 import subprocess
+import tempfile
 import threading
 import time
+import uuid
 from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
 from .errors import BuildError, SafetyError
-from .models import BuildPlan
-from .safety import clean_environment, safe_output_root, validate_command, validate_relative_artifact
 from .locking import exclusive_file_lock
+from .models import BuildPlan, BuildStep
+from .safety import (
+    clean_environment,
+    safe_output_root,
+    validate_command,
+    validate_relative_artifact,
+    validate_relative_artifact_name,
+)
 
 LogCallback = Callable[[str], None]
+_PLAN_SCHEMA = "builder-upt.build-plan.v1"
+_RECEIPT_SCHEMA = "builder-upt.build-receipt.v1"
+_OUTPUT_TAIL_CHARS = 20_000
+_OUTPUT_QUEUE_LINES = 64
+_READ_CHUNK_CHARS = 8192
 
 
 def default_cache_root() -> Path:
     if os.name == "nt":
         return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
-    if os.name == "posix" and os.uname().sysname == "Darwin":
+    if os.name == "posix" and hasattr(os, "uname") and os.uname().sysname == "Darwin":
         return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / "Library" / "Caches"))
     return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
 
 
 def project_cache_path(project: Path) -> Path:
-    """Return a stable per-project cache path without same-name project collisions."""
+    """Return a stable per-project cache path without same-name collisions."""
     root = project.expanduser().resolve()
-    identity = hashlib.sha256(str(root).encode("utf-8", errors="surrogatepass")).hexdigest()[:10]
-    safe_name = "".join(ch if ch.isalnum() or ch in "-_." else "-" for ch in root.name).strip(".-_") or "project"
+    identity = hashlib.sha256(
+        str(root).encode("utf-8", errors="surrogatepass")
+    ).hexdigest()[:10]
+    safe_name = "".join(
+        character if character.isalnum() or character in "-_." else "-"
+        for character in root.name
+    ).strip(".-_") or "project"
     return default_cache_root() / "Builder-UPT" / "builds" / f"{safe_name}-{identity}"
 
 
@@ -48,60 +66,168 @@ def _expand_args(argv: tuple[str, ...], project: Path, output: Path) -> list[str
     return expanded
 
 
+def _canonical_json(value: Any) -> bytes:
+    return json.dumps(
+        value,
+        sort_keys=True,
+        ensure_ascii=False,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+
+
+def _seal_receipt(receipt: dict[str, Any]) -> dict[str, Any]:
+    sealed = dict(receipt)
+    sealed.pop("receipt_sha256", None)
+    sealed["receipt_sha256"] = hashlib.sha256(_canonical_json(sealed)).hexdigest()
+    return sealed
+
+
 def _write_receipt(output_root: Path, receipt: dict[str, Any]) -> Path:
+    """Atomically persist a self-checksummed receipt in the output directory."""
     receipt_path = output_root / "builder-upt-receipt.json"
-    temporary = receipt_path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(receipt, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    temporary.replace(receipt_path)
+    sealed = _seal_receipt(receipt)
+    payload = (
+        json.dumps(sealed, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+    ).encode("utf-8")
+
+    temporary_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            prefix=".builder-upt-receipt-",
+            suffix=".tmp",
+            dir=output_root,
+            delete=False,
+        ) as stream:
+            temporary_path = Path(stream.name)
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_path, receipt_path)
+        temporary_path = None
+    except OSError as exc:
+        raise BuildError(f"Could not write build receipt: {exc}") from exc
+    finally:
+        if temporary_path is not None:
+            temporary_path.unlink(missing_ok=True)
     return receipt_path
 
 
-def _run_streaming(argv: list[str], *, cwd: Path, env: dict[str, str], timeout: int,
-                   log: LogCallback | None) -> dict[str, Any]:
-    """Run a direct command, stream output live, and retain only a bounded tail."""
+def _redact_output(value: str) -> str:
+    """Redact common credential-shaped output before it enters the receipt."""
+    import re
+
+    patterns = (
+        (re.compile(r"(?i)(authorization\s*:\s*bearer\s+)[^\s]+"), r"\1[REDACTED]"),
+        (re.compile(r"(?i)((?:token|password|secret|api[_-]?key)\s*[=:]\s*)[^\s,;]+"), r"\1[REDACTED]"),
+        (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"), "[REDACTED_GITHUB_TOKEN]"),
+        (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_AWS_ACCESS_KEY]"),
+    )
+    result = value
+    for pattern, replacement in patterns:
+        result = pattern.sub(replacement, result)
+    return result
+
+
+def _run_streaming(
+    argv: list[str],
+    *,
+    cwd: Path,
+    env: dict[str, str],
+    timeout: int,
+    log: LogCallback | None,
+) -> dict[str, Any]:
+    """Run direct argv, stream bounded chunks and terminate the process tree on timeout."""
+    if type(timeout) is not int or timeout < 1:
+        raise BuildError("Step timeout must be a positive integer")
     started = time.monotonic()
     popen_options: dict[str, Any] = {}
     if os.name == "nt":
-        popen_options["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        popen_options["creationflags"] = getattr(
+            subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+        )
     else:
         popen_options["start_new_session"] = True
+
     try:
         process = subprocess.Popen(
-            argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            text=True, encoding="utf-8", errors="replace", bufsize=1, **popen_options,
+            argv,
+            cwd=cwd,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+            **popen_options,
         )
     except OSError as exc:
         raise BuildError(f"Cannot launch command: {exc}") from exc
 
-    output_queue: queue.Queue[str | None] = queue.Queue()
+    output_queue: queue.Queue[str | None] = queue.Queue(maxsize=_OUTPUT_QUEUE_LINES)
+
+    def enqueue(item: str | None) -> None:
+        while True:
+            try:
+                output_queue.put(item, timeout=0.1)
+                return
+            except queue.Full:
+                if process.poll() is not None and item is None:
+                    # A reader may still have queued output; the consumer drains it.
+                    continue
 
     def read_output() -> None:
-        assert process.stdout is not None
+        stream = process.stdout
+        if stream is None:
+            enqueue(None)
+            return
         try:
-            for line in process.stdout:
-                output_queue.put(line.rstrip("\r\n"))
+            while True:
+                chunk = stream.readline(_READ_CHUNK_CHARS)
+                if chunk == "":
+                    break
+                enqueue(chunk.rstrip("\r\n"))
         finally:
-            output_queue.put(None)
+            stream.close()
+            enqueue(None)
 
-    reader = threading.Thread(target=read_output, name="builder-upt-output", daemon=True)
+    reader = threading.Thread(
+        target=read_output,
+        name="builder-upt-output",
+        daemon=True,
+    )
     reader.start()
+
     tail: deque[str] = deque()
     tail_length = 0
     reader_done = False
     timed_out = False
+    timeout_at: float | None = None
     deadline = started + timeout
+    callback_errors = 0
 
     def stop_process_tree(*, force: bool) -> None:
         try:
             if os.name == "nt":
-                # taskkill /T includes descendants of a Windows build tool.
-                subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                               timeout=4, check=False)
+                command = ["taskkill", "/PID", str(process.pid), "/T"]
+                if force:
+                    command.append("/F")
+                subprocess.run(
+                    command,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=4,
+                    check=False,
+                )
                 if process.poll() is None:
                     process.kill() if force else process.terminate()
             else:
-                os.killpg(process.pid, signal.SIGKILL if force else signal.SIGTERM)
+                os.killpg(
+                    process.pid,
+                    signal.SIGKILL if force else signal.SIGTERM,
+                )
         except (OSError, subprocess.TimeoutExpired):
             if process.poll() is None:
                 try:
@@ -110,26 +236,41 @@ def _run_streaming(argv: list[str], *, cwd: Path, env: dict[str, str], timeout: 
                     pass
 
     while process.poll() is None or not reader_done:
-        # Include inherited stdout pipes in the deadline: a child may outlive its parent.
-        if not timed_out and time.monotonic() >= deadline and not reader_done:
+        now = time.monotonic()
+        if not timed_out and now >= deadline:
             timed_out = True
+            timeout_at = now
             stop_process_tree(force=False)
-        if timed_out and time.monotonic() >= deadline + 2.0 and not reader_done:
+        if (
+            timed_out
+            and timeout_at is not None
+            and now >= timeout_at + 2.0
+            and (process.poll() is None or not reader_done)
+        ):
             stop_process_tree(force=True)
+
         try:
             item = output_queue.get(timeout=0.05)
         except queue.Empty:
-            item = "__BUILDER_UPT_EMPTY__"
+            continue
+
         if item is None:
             reader_done = True
-        elif item != "__BUILDER_UPT_EMPTY__":
-            line = str(item)
-            if log:
+            continue
+
+        line = str(item)
+        if log is not None:
+            try:
                 log(line)
-            tail.append(line)
-            tail_length += len(line) + 1
-            while tail and tail_length > 20000:
-                tail_length -= len(tail.popleft()) + 1
+            except Exception:
+                # A closed GUI/log sink must not strand a live compiler process.
+                callback_errors += 1
+
+        safe_line = _redact_output(line)
+        tail.append(safe_line)
+        tail_length += len(safe_line) + 1
+        while tail and tail_length > _OUTPUT_TAIL_CHARS:
+            tail_length -= len(tail.popleft()) + 1
 
     try:
         return_code = process.wait(timeout=2)
@@ -137,96 +278,273 @@ def _run_streaming(argv: list[str], *, cwd: Path, env: dict[str, str], timeout: 
         stop_process_tree(force=True)
         return_code = process.wait(timeout=2)
     reader.join(timeout=1)
-    return {"exit_code": return_code, "duration_seconds": round(time.monotonic() - started, 3),
-            "output_tail": "\n".join(tail), "timed_out": timed_out}
+
+    return {
+        "exit_code": return_code,
+        "duration_seconds": round(time.monotonic() - started, 3),
+        "output_tail": "\n".join(tail),
+        "timed_out": timed_out,
+        "log_callback_errors": callback_errors,
+    }
 
 
-def run_plan(plan: BuildPlan, project: Path, *, output: Path | None = None,
-             confirm: bool = False, log: LogCallback | None = None) -> dict[str, Any]:
-    if confirm is not True:
-        raise SafetyError("Build execution requires explicit confirmation")
-    try:
-        project_root = project.expanduser().resolve(strict=True)
-    except OSError as exc:
-        raise BuildError(f"Project directory is not accessible: {exc}") from exc
-    output_root = safe_output_root(default_cache_root(), project_root, output or project_cache_path(project_root))
-    output_root.mkdir(parents=True, exist_ok=True)
+def _validate_plan(plan: BuildPlan) -> None:
+    if not isinstance(plan, BuildPlan):
+        raise SafetyError("Execution requires a BuildPlan object")
+    if plan.schema != _PLAN_SCHEMA:
+        raise SafetyError(f"Unsupported build plan schema: {plan.schema!r}")
+    if plan.execution != "plan_only" or plan.commands_executed is not False:
+        raise SafetyError("Only an unexecuted plan-only BuildPlan may be submitted")
+    if plan.target_maturity not in {"verified", "partial"}:
+        raise SafetyError("Experimental targets are not eligible for normal execution")
+    if not plan.project_id or not plan.target_id or not plan.ordered_steps:
+        raise SafetyError("Build plan identity and at least one step are required")
+
+    seen: set[str] = set()
+    declared_artifacts: set[str] = set()
+    for step in plan.ordered_steps:
+        if not isinstance(step, BuildStep) or not step.step_id or step.step_id in seen:
+            raise SafetyError("Build plan contains a malformed or duplicate step")
+        if type(step.timeout_seconds) is not int or not 1 <= step.timeout_seconds <= 86400:
+            raise SafetyError(f"Invalid timeout for step {step.step_id}")
+        if not isinstance(step.toolchain, str) or not step.toolchain.strip():
+            raise SafetyError(f"Missing toolchain for step {step.step_id}")
+        if not step.argv or not all(isinstance(item, str) for item in step.argv):
+            raise SafetyError(f"Invalid argv for step {step.step_id}")
+        for dependency in step.dependencies:
+            if dependency not in seen:
+                raise SafetyError(
+                    f"Plan is not dependency-first: {step.step_id} depends on {dependency}"
+                )
+        for relative in step.expected_artifacts:
+            validate_relative_artifact_name(relative)
+            key = relative.casefold()
+            if key in declared_artifacts:
+                raise SafetyError(f"Build plan declares an artifact more than once: {relative}")
+            declared_artifacts.add(key)
+        seen.add(step.step_id)
+
+
+def _prepare_steps(
+    plan: BuildPlan,
+    project_root: Path,
+    output_root: Path,
+) -> list[tuple[BuildStep, list[str]]]:
+    prepared: list[tuple[BuildStep, list[str]]] = []
+    for step in plan.ordered_steps:
+        argv = _expand_args(step.argv, project_root, output_root)
+        validate_command(argv)
+        for relative in step.expected_artifacts:
+            validate_relative_artifact_name(relative)
+        prepared.append((step, argv))
+    return prepared
+
+
+def _remove_stale_outputs(output_root: Path, step: BuildStep) -> None:
+    for relative in step.expected_artifacts:
+        artifact_path = validate_relative_artifact(output_root, relative)
+        if artifact_path.exists():
+            if not artifact_path.is_file():
+                raise SafetyError(
+                    f"Expected artifact path is occupied by a non-file: {relative}"
+                )
+            artifact_path.unlink()
+        artifact_path.parent.mkdir(parents=True, exist_ok=True)
+        # Re-check after directory creation in case a parent was replaced.
+        validate_relative_artifact(output_root, relative)
+
+
+def _execute_locked(
+    plan: BuildPlan,
+    project_root: Path,
+    output_root: Path,
+    prepared_steps: list[tuple[BuildStep, list[str]]],
+    *,
+    log: LogCallback | None,
+) -> dict[str, Any]:
     cache_directories = (
-        "python-cache", "cargo-target", "go-build-cache", "go-module-cache", "pip-cache",
-        "npm-cache", "nuget-packages", "maven-repository",
+        "python-cache",
+        "cargo-home",
+        "cargo-target",
+        "go-build-cache",
+        "go-module-cache",
+        "pip-cache",
+        "npm-cache",
+        "nuget-packages",
+        "maven-repository",
     )
     for cache_name in cache_directories:
         (output_root / cache_name).mkdir(parents=True, exist_ok=True)
 
-    # Validate declared output paths before any command is allowed to run.
-    for step in plan.ordered_steps:
-        for relative in step.expected_artifacts:
-            validate_relative_artifact(output_root, relative)
-
     events: list[dict[str, Any]] = []
     artifacts: list[dict[str, Any]] = []
     started = datetime.now(timezone.utc).isoformat()
+    run_id = str(uuid.uuid4())
     build_env = clean_environment(cache_root=output_root)
     build_env["BUILDER_UPT_OUTPUT_DIR"] = str(output_root)
     build_env["BUILDER_UPT_PROJECT_DIR"] = str(project_root)
 
-    def fail(message: str, *, cause: Exception | None = None) -> None:
+    def write_failure(message: str) -> BuildError:
         receipt = {
-            "schema": "builder-upt.build-receipt.v1", "project_id": plan.project_id,
-            "target_id": plan.target_id, "plan_schema": plan.schema,
-            "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
-            "output_directory": str(output_root), "steps": events, "artifacts": artifacts,
-            "status": "failed", "error": message,
+            "schema": _RECEIPT_SCHEMA,
+            "run_id": run_id,
+            "plan_sha256": plan.plan_sha256,
+            "project_id": plan.project_id,
+            "target_id": plan.target_id,
+            "plan_schema": plan.schema,
+            "started_at": started,
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+            "output_directory": str(output_root),
+            "steps": events,
+            "artifacts": artifacts,
+            "status": "failed",
+            "error": message,
         }
-        _write_receipt(output_root, receipt)
-        error = BuildError(message, details={"events": events, "receipt": str(output_root / "builder-upt-receipt.json")})
-        if cause is not None:
-            raise error from cause
-        raise error
+        receipt_path = _write_receipt(output_root, receipt)
+        return BuildError(
+            message,
+            details={
+                "run_id": run_id,
+                "plan_sha256": plan.plan_sha256,
+                "events": events,
+                "receipt": str(receipt_path),
+            },
+        )
 
-    for step in plan.ordered_steps:
-        argv = _expand_args(step.argv, project_root, output_root)
-        validate_command(argv)
-        line = "$ " + " ".join(argv)
-        if log:
-            log(line)
+    for step, argv in prepared_steps:
         try:
-            outcome = _run_streaming(argv, cwd=project_root, env=build_env,
-                                     timeout=step.timeout_seconds, log=log)
-        except BuildError as exc:
-            events.append({"step_id": step.step_id, "status": "launch_error", "error": str(exc)})
-            fail(f"Cannot launch {step.step_id}: {exc}", cause=exc)
-        event = {"step_id": step.step_id,
-                 "status": "timeout" if outcome["timed_out"] else ("success" if outcome["exit_code"] == 0 else "failed"),
-                 "exit_code": outcome["exit_code"], "duration_seconds": outcome["duration_seconds"],
-                 "output_tail": outcome["output_tail"]}
-        events.append(event)
-        if outcome["timed_out"]:
-            fail(f"Step {step.step_id} timed out after {step.timeout_seconds} seconds")
-        if outcome["exit_code"] != 0:
-            fail(f"Step {step.step_id} failed with exit code {outcome['exit_code']}")
+            _remove_stale_outputs(output_root, step)
+        except (OSError, SafetyError) as exc:
+            raise write_failure(f"Cannot prepare outputs for {step.step_id}: {exc}") from exc
 
-    for step in plan.ordered_steps:
+        if log is not None:
+            try:
+                log(f"[{step.step_id}] starting ({step.toolchain})")
+            except Exception:
+                pass
+        try:
+            outcome = _run_streaming(
+                argv,
+                cwd=project_root,
+                env=build_env,
+                timeout=step.timeout_seconds,
+                log=log,
+            )
+        except BuildError as exc:
+            events.append({
+                "step_id": step.step_id,
+                "toolchain": step.toolchain,
+                "status": "launch_error",
+                "error": str(exc),
+            })
+            raise write_failure(f"Cannot launch {step.step_id}: {exc}") from exc
+
+        event = {
+            "step_id": step.step_id,
+            "toolchain": step.toolchain,
+            "status": (
+                "timeout"
+                if outcome["timed_out"]
+                else ("success" if outcome["exit_code"] == 0 else "failed")
+            ),
+            "exit_code": outcome["exit_code"],
+            "duration_seconds": outcome["duration_seconds"],
+            "output_tail": outcome["output_tail"],
+            "log_callback_errors": outcome["log_callback_errors"],
+        }
+        events.append(event)
+
+        if outcome["timed_out"]:
+            raise write_failure(
+                f"Step {step.step_id} timed out after {step.timeout_seconds} seconds"
+            )
+        if outcome["exit_code"] != 0:
+            raise write_failure(
+                f"Step {step.step_id} failed with exit code {outcome['exit_code']}"
+            )
+
         for relative in step.expected_artifacts:
             try:
                 artifact_path = validate_relative_artifact(output_root, relative)
             except SafetyError as exc:
-                fail(str(exc), cause=exc)
+                raise write_failure(str(exc)) from exc
             if not artifact_path.is_file():
-                fail(f"Expected artifact is missing: {relative}")
-            artifacts.append({"artifact_id": relative, "target_id": plan.target_id,
-                              "path": str(artifact_path), "size": artifact_path.stat().st_size,
-                              "digest": sha256_file(artifact_path), "status": "verified"})
+                raise write_failure(f"Expected artifact is missing from this run: {relative}")
+            stat_result = artifact_path.stat()
+            artifacts.append({
+                "artifact_id": relative,
+                "target_id": plan.target_id,
+                "step_id": step.step_id,
+                "path": relative,
+                "size": stat_result.st_size,
+                "digest": sha256_file(artifact_path),
+                "status": "verified",
+            })
 
     receipt = {
-        "schema": "builder-upt.build-receipt.v1", "project_id": plan.project_id,
-        "target_id": plan.target_id, "plan_schema": plan.schema,
-        "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
-        "output_directory": str(output_root), "steps": events, "artifacts": artifacts,
+        "schema": _RECEIPT_SCHEMA,
+        "run_id": run_id,
+        "plan_sha256": plan.plan_sha256,
+        "project_id": plan.project_id,
+        "target_id": plan.target_id,
+        "plan_schema": plan.schema,
+        "started_at": started,
+        "finished_at": datetime.now(timezone.utc).isoformat(),
+        "output_directory": str(output_root),
+        "steps": events,
+        "artifacts": artifacts,
         "status": "succeeded",
     }
-    _write_receipt(output_root, receipt)
-    return receipt
+    receipt_path = _write_receipt(output_root, receipt)
+    result = dict(receipt)
+    result["receipt_sha256"] = _seal_receipt(receipt)["receipt_sha256"]
+    result["receipt_path"] = str(receipt_path)
+    return result
+
+
+def run_plan(
+    plan: BuildPlan,
+    project: Path,
+    *,
+    output: Path | None = None,
+    confirm: bool = False,
+    log: LogCallback | None = None,
+) -> dict[str, Any]:
+    """Execute a reviewed plan under an exclusive output lock."""
+    if confirm is not True:
+        raise SafetyError("Build execution requires explicit confirmation")
+    _validate_plan(plan)
+
+    try:
+        project_root = project.expanduser().resolve(strict=True)
+    except OSError as exc:
+        raise BuildError(f"Project directory is not accessible: {exc}") from exc
+    if not project_root.is_dir():
+        raise BuildError("Project path must be a directory")
+
+    output_root = safe_output_root(
+        default_cache_root(),
+        project_root,
+        output or project_cache_path(project_root),
+    )
+    prepared_steps = _prepare_steps(plan, project_root, output_root)
+
+    try:
+        output_root.mkdir(parents=True, exist_ok=True)
+        # A lock file is retained deliberately; deleting a locked file can let
+        # another process lock a different inode while this build is active.
+        with exclusive_file_lock(output_root / ".builder-upt.lock"):
+            return _execute_locked(
+                plan,
+                project_root,
+                output_root,
+                prepared_steps,
+                log=log,
+            )
+    except SafetyError:
+        raise
+    except OSError as exc:
+        raise BuildError(f"Cannot prepare build output: {exc}") from exc
 
 
 def sha256_file(path: Path) -> str:
