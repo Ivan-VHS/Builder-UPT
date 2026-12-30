@@ -12,7 +12,7 @@ from pathlib import Path, PureWindowsPath
 from typing import Any, BinaryIO
 
 from .errors import PackageError
-from .executor import sha256_file
+from .executor import hash_regular_file, sha256_file
 
 EXCLUDED_DIRS = {
     ".git", ".hg", ".svn", "__pycache__", ".pytest_cache", ".mypy_cache",
@@ -498,6 +498,7 @@ def _checksum_files(directory: Path) -> list[tuple[str, Path]]:
 
     manifest = root / "SHA256SUMS.txt"
     files: list[tuple[str, Path]] = []
+    total_bytes = 0
     for current, directories, filenames in os.walk(root, topdown=True, followlinks=False):
         current_path = Path(current)
         accepted_directories: list[str] = []
@@ -524,6 +525,11 @@ def _checksum_files(directory: Path) -> list[tuple[str, Path]]:
                 raise PackageError(f"Checksum tree contains a symbolic link: {path.relative_to(root)}")
             if not stat.S_ISREG(metadata.st_mode):
                 raise PackageError(f"Checksum tree contains a special file: {path.relative_to(root)}")
+            if metadata.st_size > MAX_FILE_BYTES:
+                raise PackageError(f"Checksum file exceeds the 1 GiB limit: {path.relative_to(root)}")
+            total_bytes += metadata.st_size
+            if total_bytes > MAX_PACKAGE_EXPANDED_BYTES:
+                raise PackageError("Checksum tree exceeds the 2 GiB total-size limit")
             relative = path.relative_to(root).as_posix()
             if not _safe_archive_path(relative):
                 raise PackageError(f"Unsafe path cannot be checksummed: {relative!r}")
@@ -538,10 +544,17 @@ def write_checksums(directory: Path) -> Path:
     if source.is_symlink():
         raise PackageError("Checksum root must not be a symbolic link")
     root = source.resolve(strict=True)
-    rows = [
-        f"{sha256_file(path)}  {relative}"
-        for relative, path in _checksum_files(root)
-    ]
+    rows: list[str] = []
+    total_bytes = 0
+    for relative, path in _checksum_files(root):
+        try:
+            size, digest = hash_regular_file(path)
+        except OSError as exc:
+            raise PackageError(f"Cannot safely hash checksum input {relative}: {exc}") from exc
+        total_bytes += size
+        if size > MAX_FILE_BYTES or total_bytes > MAX_PACKAGE_EXPANDED_BYTES:
+            raise PackageError("Checksum tree exceeds its configured byte limits")
+        rows.append(f"{digest}  {relative}")
     payload = ("\n".join(rows) + ("\n" if rows else "")).encode("utf-8")
     if len(payload) > MAX_MANIFEST_BYTES:
         raise PackageError(
@@ -611,9 +624,14 @@ def verify_checksums(directory: Path) -> dict[str, Any]:
 
     verified_bytes = 0
     for relative, expected_digest in declared.items():
-        actual_digest = sha256_file(actual_files[relative])
+        try:
+            actual_size, actual_digest = hash_regular_file(actual_files[relative])
+        except OSError as exc:
+            raise PackageError(f"Cannot safely hash checksum input {relative}: {exc}") from exc
         if actual_digest != expected_digest:
             raise PackageError(f"SHA-256 mismatch: {relative}")
-        verified_bytes += actual_files[relative].stat().st_size
+        verified_bytes += actual_size
+        if verified_bytes > MAX_PACKAGE_EXPANDED_BYTES:
+            raise PackageError("Checksum tree exceeds the 2 GiB total-size limit")
 
     return {"valid": True, "files": len(declared), "bytes": verified_bytes}
