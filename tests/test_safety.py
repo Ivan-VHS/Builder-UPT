@@ -145,3 +145,12 @@ def test_build_environment_disables_user_and_system_git_configuration():
     assert env["GIT_CONFIG_SYSTEM"] == os.devnull
     assert env["GIT_CONFIG_GLOBAL"] == os.devnull
     assert env["GIT_TERMINAL_PROMPT"] == "0"
+
+
+
+def test_artifact_path_rejects_windows_device_names_and_trailing_dot_space():
+    from builder_upt.safety import validate_relative_artifact_name
+
+    for path in ("CON.txt", "directory/NUL", "COM1.log", "LPT9.data", "trailing.", "trailing "):
+        with pytest.raises(SafetyError):
+            validate_relative_artifact_name(path)
