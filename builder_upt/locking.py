@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import stat
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
@@ -19,7 +20,31 @@ def exclusive_file_lock(path: Path) -> Iterator[None]:
     Operating-system locks are released automatically if a process crashes.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    stream = path.open("a+b")
+    try:
+        existing = path.lstat()
+        if not stat.S_ISREG(existing.st_mode):
+            raise SafetyError(f"Build lock path must be a regular file: {path}")
+    except FileNotFoundError:
+        pass
+
+    flags = os.O_RDWR | os.O_CREAT
+    flags |= getattr(os, "O_BINARY", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(path, flags, 0o600)
+        descriptor_info = os.fstat(descriptor)
+        path_info = path.lstat()
+        if (
+            not stat.S_ISREG(path_info.st_mode)
+            or (descriptor_info.st_dev, descriptor_info.st_ino)
+            != (path_info.st_dev, path_info.st_ino)
+        ):
+            os.close(descriptor)
+            raise SafetyError(f"Build lock path changed while opening: {path}")
+        stream = os.fdopen(descriptor, "r+b")
+    except OSError as exc:
+        raise SafetyError(f"Cannot safely open build lock file: {path}") from exc
+
     locked = False
     try:
         stream.seek(0, os.SEEK_END)
