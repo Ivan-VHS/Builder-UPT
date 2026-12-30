@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 from typing import Any, BinaryIO
 
+from . import __version__
 from .errors import PackageError
 from .executor import hash_regular_file, sha256_file
 
@@ -330,7 +331,7 @@ def create_portable_zip(
     destination: Path,
     *,
     product_name: str | None = None,
-    version: str = "0.0.0",
+    version: str = __version__,
     platform: str = "unknown",
     arch: str = "unknown",
     reproducible: bool = False,
