@@ -143,14 +143,32 @@ def _run_streaming(argv: list[str], *, cwd: Path, env: dict[str, str], timeout: 
 
 def run_plan(plan: BuildPlan, project: Path, *, output: Path | None = None,
              confirm: bool = False, log: LogCallback | None = None) -> dict[str, Any]:
+    """Execute a reviewed plan while owning the selected output cache exclusively."""
     if confirm is not True:
         raise SafetyError("Build execution requires explicit confirmation")
     try:
         project_root = project.expanduser().resolve(strict=True)
     except OSError as exc:
         raise BuildError(f"Project directory is not accessible: {exc}") from exc
-    output_root = safe_output_root(default_cache_root(), project_root, output or project_cache_path(project_root))
+    output_root = safe_output_root(
+        default_cache_root(), project_root, output or project_cache_path(project_root)
+    )
     output_root.mkdir(parents=True, exist_ok=True)
+
+    # A cache is a single-writer resource: concurrent GUI, CLI or MCP builds
+    # must not interleave artifacts or overwrite each other's receipts.
+    with exclusive_file_lock(output_root / ".builder-upt.lock"):
+        return _run_plan_locked(plan, project_root, output_root, log=log)
+
+
+def _run_plan_locked(
+    plan: BuildPlan,
+    project_root: Path,
+    output_root: Path,
+    *,
+    log: LogCallback | None = None,
+) -> dict[str, Any]:
+    """Run a plan after its external output directory has been exclusively locked."""
     cache_directories = (
         "python-cache", "cargo-target", "go-build-cache", "go-module-cache", "pip-cache",
         "npm-cache", "nuget-packages", "maven-repository",
