@@ -1,106 +1,86 @@
-# Builder-UPT
+# Builder-UPT: Manifest-Driven Project Builder and Packager
 
-<p align="center"><strong>LOCAL BUILD ORCHESTRATOR / NATIVE TK WORKBENCH</strong></p>
-<p align="center">[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)</p>
-<p align="center"><sub>SOVEREIGN EDITION 2027 · LOCAL BUILD ORCHESTRATION</sub></p>
+> A local Python tool for detecting project toolchains, describing build steps in a manifest, reviewing an execution plan and creating portable release archives.
 
-## 1. 🜏 ONTOLOGICAL CONTRACT
+**English** · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-Builder-UPT is a local build-orchestration instrument: it inspects a project, resolves a deterministic dependency plan, runs explicitly approved toolchain commands, and packages verified outputs with a file-level integrity manifest.
+## What it does
 
-## 2. ⚔️ SOVEREIGNTY DECLARATION
+- Detects common project types and inventories available local toolchains.
+- Creates a starter \`builder-upt.json\` manifest for a project.
+- Validates a target manifest and prints a deterministic, dependency-ordered build plan.
+- Executes the reviewed plan with constrained command arguments and an explicit confirmation step.
+- Packages a selected output directory into a filtered portable ZIP and writes checksums.
+- Includes both a CLI and a desktop workbench.
 
-The orchestrator runs locally and uses toolchains installed by the user. It is not a compiler and does not make untrusted build scripts safe. Build commands execute project code; review the generated manifest and plan before granting execution approval. No cloud service is required for the documented local path.
+## Requirements
 
-## 3. 🩸 BLOOD PACT SPEC
+- Python 3.11 or newer.
+- No mandatory third-party runtime dependencies.
+- Optional: PyInstaller 6 or newer for freezing/packaging the desktop application.
 
-- Inspect before planning; plan before execution.
-- Build commands use argv arrays; shell execution is disabled by default.
-- Execution requires explicit approval and bounded timeouts.
-- Preserve command receipts and artifact hashes.
-- Packaging rejects path traversal and excludes common secret/cache patterns.
+## Install
 
-## 4. 🔮 STAGE Ω ROADMAP
+From the repository root:
 
-Current: native Python/Tk desktop shell, CLI, project inspection, deterministic dependency planner, guarded local executor, receipts, and ZIP packaging with SHA-256 manifest. Next: more adapters, stronger reproducibility and platform packaging tests. Ω: a portable build ledger from project discovery to verified package, with toolchain provenance and replayable receipts.
+~~~bash
+python -m pip install -e .
+~~~
 
-## 5. ⚙️ BOOTSTRAP CHAIN
+The package installs the \`builder-upt\` command.
 
-Python 3.11+ and Tk support are required. Install the package into a virtual environment; the selected project toolchain (CMake, Cargo, .NET, Go, Python, Node, Java or Make) is installed separately. No C89 compiler seed or zero-dependency native builder is claimed.
+## Quick start
 
-~~~sh
-python -m pip install .
-builder-upt inspect ./path/to/project
-builder-upt init ./path/to/project
-builder-upt plan ./path/to/project
-builder-upt build ./path/to/project --yes
-builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --version 1.2.0 --platform windows --arch x64
+Inspect the current host and available toolchains:
+
+~~~bash
 builder-upt doctor
+builder-upt inspect .
+~~~
+
+Create a starter manifest in a project directory:
+
+~~~bash
+builder-upt init /path/to/project
+~~~
+
+Review and edit \`builder-upt.json\` before planning. Inspect the deterministic plan:
+
+~~~bash
+builder-upt plan /path/to/project
+~~~
+
+Only after reviewing the manifest and every command, execute the plan with explicit confirmation:
+
+~~~bash
+builder-upt build /path/to/project --yes
+~~~
+
+Create a portable archive from a selected directory:
+
+~~~bash
+builder-upt package /path/to/output --output dist
+~~~
+
+## Safety and execution model
+
+Builder-UPT does not silently infer permission to execute a build. Project manifests specify toolchains and argument arrays; the plan is shown before execution, and the build command requires \`--yes\`. Review every command and target maturity before confirming. Build tools still execute with the current user's operating-system permissions, so only run manifests you trust.
+
+## Configuration
+
+Start from [builder-upt.example.json](builder-upt.example.json). The manifest describes project identity, version, targets, dependencies, toolchain names and argument arrays. Keep the manifest under version control when it is part of the project's reproducible build workflow.
+
+## Desktop and packaging
+
+The desktop entry point is \`desktop/builder_upt.py\`. Packaging helpers for portable Windows and Unix archives are under \`packaging/\`. The optional \`freeze\` extra installs PyInstaller; it is not required for the standard CLI.
+
+## Development
+
+~~~bash
+python -m pip install -e ".[freeze]"
 python -m pytest
 ~~~
 
-## 6. 🛡️ THREAT MODEL MATRIX
+## Contributing and license
 
-| Threat surface | Control / response | Limit |
-|---|---|---|
-| Untrusted build script | Inspect plan; require explicit approval; keep shell disabled by default. | A local executor is not a sandbox. |
-| Dependency graph cycle / missing edge | Validate IDs, dependencies, duplicates and cycles before execution. | Planner correctness is bounded by the manifest schema. |
-| Path traversal / secret inclusion | Normalize paths; exclude known secret/cache patterns; hash packaged files. | Inspect the archive before distributing it. |
-| Partial or stale artifact | Verify declared outputs and record exit code/checksum receipts. | A command exit code alone does not prove package suitability. |
-
-## 7. 📐 CONFORMANCE VECTORS
-
-Run `doctor`, project inspection, deterministic plan checks, pytest and packaging validation. For releases, record the OS, Python version, toolchain versions and exact manifest. Do not claim all platforms packaged from a single host build.
-
-~~~sh
-python -m pytest
-builder-upt doctor
-builder-upt inspect ./path/to/project
-builder-upt plan ./path/to/project
-~~~
-
-These commands define a verification route, not a universal pass-rate promise. Check CI for the exact commit.
-
-## 8. 🗣️ ERROR DIALECT
-
-Preserve operation, argv, working directory, timeout, exit code, output tail and artifact checksum. The public interface uses structured receipts; no universal numeric error dialect is invented.
-
-Preserve operation, argv, working directory, timeout, exit code, output tail, and artifact checksum. Do not invent a stable error-code family where the implementation exposes native exceptions.
-
-## 9. 🧬 ABI / TYPE ALGEBRA
-
-`builder-upt.json` is the project manifest. A deterministic dependency graph feeds a local executor that produces command receipts and a packaging manifest. Toolchain identities and artifact checksums are evidence; the orchestrator does not claim compiler ABI compatibility across unlike toolchains.
-
-## 10. ⏳ TEMPORAL ANCHOR
-
-- Anchor date: **2026-12-28**
-- Baseline commit: `6128444cd56d6c41def2c70f2400c6384b61d3c2a9edafc7b03a13ab66ed29b0`
-- Git tree object: `31483c5044171e419b2f0cd8d2c07c3cf6e78d71b92dc0187681ace25c430b3f`
-
-Commit and Git tree IDs identify the exact baseline snapshot; they are native Git object IDs, not a fabricated SHA-3 digest.
-
-## 11. 🎭 AESTHETIC ARCHETYPE
-
-Dark Architect / Build Foundry: graphite panels, exact grid, terse monospace command surfaces, restrained signal amber, and visible separation between inspect, plan, approved execution, and package states.
-
-## 12. 🔄 ECOSYSTEM SYMBIOSIS
-
-Builder-UPT can orchestrate build checks for Reaper, Pytyliki and other projects. It does not own their source, compiler semantics or release approval; each project retains its own contracts.
-
-## 13. 🪦 ANTI-PATTERNS GRAVEYARD
-
-No silent build execution. No shell by default. No claim that arbitrary source is safe. No hidden dependency downloads. No path traversal. No secrets in archives. No claim that Windows installer recipes have been tested on Linux.
-
-## 14. 📜 LICENSE AS COVENANT
-
-MIT License. Preserve copyright and license notices. The README does not add restrictions beyond the actual MIT terms.
-
-## 15. ✍️ AUTHORIAL SIGNATURE
-
-Repository owner / maintainer handle: `Ivan-VHS`. No personal GPG fingerprint is asserted; verify signed commits through GitHub metadata.
-
-**Maintainer seal:** Ivan-VHS · Builder-UPT · Sovereign Edition 2027
-
----
-
-<p align="center"><sub>Inspect before plan. Plan before execute. Verify before package.</sub></p>
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md) and [LICENSE](LICENSE).
