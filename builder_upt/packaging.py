@@ -512,20 +512,24 @@ def write_checksums(directory: Path) -> Path:
         f"{sha256_file(path)}  {relative}"
         for relative, path in _checksum_files(root)
     ]
+    payload = ("\n".join(rows) + ("\n" if rows else "")).encode("utf-8")
+    if len(payload) > MAX_MANIFEST_BYTES:
+        raise PackageError(
+            f"SHA256SUMS.txt exceeds the {MAX_MANIFEST_BYTES}-byte verification limit"
+        )
+
     target = root / "SHA256SUMS.txt"
     temporary_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w",
-            encoding="utf-8",
-            newline="\n",
+            mode="wb",
             prefix=".SHA256SUMS.",
             suffix=".tmp",
             dir=root,
             delete=False,
         ) as stream:
             temporary_path = Path(stream.name)
-            stream.write("\n".join(rows) + ("\n" if rows else ""))
+            stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary_path, target)
@@ -536,7 +540,6 @@ def write_checksums(directory: Path) -> Path:
         if temporary_path is not None:
             temporary_path.unlink(missing_ok=True)
     return target
-
 
 def verify_checksums(directory: Path) -> dict[str, Any]:
     """Verify checksum entries against the exact current recursive file inventory."""
