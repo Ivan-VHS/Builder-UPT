@@ -18,6 +18,11 @@ def load_manifest(path: Path) -> dict[str, Any]:
 def validate_manifest(data: Any) -> None:
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:
         raise ManifestError(f"Manifest schema must be {SCHEMA}")
+    allowed_root = {"schema", "project_id", "name", "version", "description", "targets"}
+    if set(data) - allowed_root:
+        raise ManifestError(f"Unsupported project manifest fields: {sorted(set(data) - allowed_root)}")
+    if "description" in data and not isinstance(data["description"], str):
+        raise ManifestError("Project description must be a string")
     project_id = data.get("project_id")
     if not isinstance(project_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", project_id):
         raise ManifestError("Project ID must start with a lowercase letter or digit and contain only lowercase letters, digits, '.', '_' or '-'")
@@ -33,6 +38,9 @@ def validate_manifest(data: Any) -> None:
     for target in targets:
         if not isinstance(target, dict):
             raise ManifestError("Target entries must be objects")
+        allowed_target = {"target_id", "maturity", "steps"}
+        if set(target) - allowed_target:
+            raise ManifestError(f"Unsupported target fields: {sorted(set(target) - allowed_target)}")
         target_id = target.get("target_id")
         if not isinstance(target_id, str) or not target_id.strip() or target_id in ids:
             raise ManifestError("Target IDs must be non-empty and unique")
@@ -47,6 +55,12 @@ def validate_manifest(data: Any) -> None:
         for step in steps:
             if not isinstance(step, dict):
                 raise ManifestError("Build steps must be objects")
+            allowed_step = {
+                "step_id", "dependencies", "toolchain", "argv",
+                "expected_artifacts", "timeout_seconds",
+            }
+            if set(step) - allowed_step:
+                raise ManifestError(f"Unsupported fields in step {step.get('step_id', '<unknown>')}: {sorted(set(step) - allowed_step)}")
             sid = step.get("step_id")
             if not isinstance(sid, str) or not sid.strip() or sid in step_ids:
                 raise ManifestError(f"Step IDs must be unique in target {target_id}")

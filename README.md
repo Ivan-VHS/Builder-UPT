@@ -29,7 +29,7 @@ Current: native Python/Tk desktop shell, CLI, project inspection, deterministic 
 Python 3.11+ and Tk support are required. Install the package into a virtual environment; the selected project toolchain (CMake, Cargo, .NET, Go, Python, Node, Java or Make) is installed separately. No C89 compiler seed or zero-dependency native builder is claimed.
 
 ~~~sh
-python -m pip install .
+python -m pip install ".[test]"
 builder-upt inspect ./path/to/project
 builder-upt init ./path/to/project
 builder-upt plan ./path/to/project
@@ -37,7 +37,13 @@ builder-upt build ./path/to/project --yes
 builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --version 1.2.0 --platform windows --arch x64
 builder-upt doctor
 python -m pytest
+
+# Self-build Builder-UPT from this repository
+builder-upt plan .
+builder-upt build . --yes
 ~~~
+
+The self-build manifest is `builder-upt.json`; its JSON Schema is in `schemas/builder-upt.project.v1.schema.json`. The `test` extra installs the test runner. The build command requires an explicit `--yes` after reviewing the plan.
 
 ## 6. 🛡️ THREAT MODEL MATRIX
 

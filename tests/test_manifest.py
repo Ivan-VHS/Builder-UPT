@@ -1,6 +1,10 @@
+import json
+import tomllib
+from pathlib import Path
+
 import pytest
 from builder_upt.errors import ManifestError
-from builder_upt.manifest import validate_manifest
+from builder_upt.manifest import load_manifest, validate_manifest
 
 
 def valid():
@@ -97,4 +101,41 @@ def test_build_step_requires_toolchain():
     value = valid()
     del value["targets"][0]["steps"][0]["toolchain"]
     with pytest.raises(ManifestError, match="toolchain"):
+        validate_manifest(value)
+
+
+
+def test_repository_self_build_manifest_is_valid_and_matches_package_version():
+    root = Path(__file__).resolve().parents[1]
+    manifest = load_manifest(root / "builder-upt.json")
+    project = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+
+    assert manifest["project_id"] == "builder-upt"
+    assert manifest["version"] == project["version"]
+
+
+def test_repository_self_build_schema_documents_the_runtime_contract():
+    root = Path(__file__).resolve().parents[1]
+    schema = json.loads(
+        (root / "schemas" / "builder-upt.project.v1.schema.json").read_text(encoding="utf-8")
+    )
+
+    assert schema["properties"]["schema"]["const"] == "builder-upt.project.v1"
+    assert schema["properties"]["project_id"]["pattern"] == "^[a-z0-9][a-z0-9._-]*$"
+
+
+def test_unknown_manifest_fields_are_rejected_at_each_level():
+    value = valid()
+    value["mystery"] = True
+    with pytest.raises(ManifestError, match="Unsupported project manifest fields"):
+        validate_manifest(value)
+
+    value = valid()
+    value["targets"][0]["mystery"] = True
+    with pytest.raises(ManifestError, match="Unsupported target fields"):
+        validate_manifest(value)
+
+    value = valid()
+    value["targets"][0]["steps"][0]["mystery"] = True
+    with pytest.raises(ManifestError, match="Unsupported fields in step"):
         validate_manifest(value)
