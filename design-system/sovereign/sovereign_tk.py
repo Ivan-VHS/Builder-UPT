@@ -27,6 +27,7 @@ def apply_sovereign_theme(root: tk.Misc, *, density: str = "comfortable") -> ttk
     style.configure("Sovereign.GlassInset.TFrame",background=c["surface"],relief="solid",borderwidth=1,padding=(11,9))
     style.configure("Sovereign.Glass.TLabel",background=c["elevated"],foreground=c["text"])
     style.configure("Sovereign.GlassInset.TLabel",background=c["surface"],foreground=c["muted"])
+    style.configure("Sovereign.Glass.TLabel",background=c["elevated"],foreground=c["accent"])
     style.configure("Sovereign.Eyebrow.TLabel",background=c["surface"],foreground=c["info"],font=("Segoe UI",8,"bold"))
     style.configure("Sovereign.Metric.TLabel",background=c["surface"],foreground=c["accent"],font=("Cascadia Mono",20,"bold"))
     style.configure("TLabel",background=c["canvas"],foreground=c["text"])
