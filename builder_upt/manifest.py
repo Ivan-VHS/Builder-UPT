@@ -256,6 +256,13 @@ def validate_manifest(data: Any) -> None:
                     raise ManifestError(
                         f"Target {target_id} declares an artifact path more than once: {artifact}"
                     )
+                if any(
+                    key.startswith(existing + "/") or existing.startswith(key + "/")
+                    for existing in artifact_paths
+                ):
+                    raise ManifestError(
+                        f"Target {target_id} declares overlapping artifact paths: {artifact}"
+                    )
                 artifact_paths.add(key)
 
             timeout = step.get("timeout_seconds", 1800)
