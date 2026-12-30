@@ -220,3 +220,34 @@ Builder-UPT exposes a local, dependency-free MCP server for toolchain diagnostic
 ## Product visibility and build adoption
 
 See the [Builder-UPT SEO, Google visibility, SERM, SMM, CRM and ROI playbook](docs/GROWTH_VISIBILITY_PLAYBOOK_2026.md), [offline HTML visibility audit](growth/search_visibility_audit.py) and [Google Sheets measurement workbook](growth/google_sheets_dashboard.gs). The guide preserves local execution, explicit approval and artifact-verification boundaries.
+
+
+## Build evidence and independent verification
+
+Each execution writes a receipt containing a unique run ID, the SHA-256 fingerprint of the reviewed plan, step outcomes and the hashes of fresh artifacts. The executor clears an expected output before its producing step, so an artifact left by a previous run cannot satisfy the current build. The receipt SHA-256 detects accidental changes; it is not a digital signature.
+
+Verify a receipt and re-hash the referenced artifact bytes:
+
+```sh
+builder-upt verify --receipt /path/to/build-output/builder-upt-receipt.json
+```
+
+Verify an exported ZIP against its embedded file inventory:
+
+```sh
+builder-upt verify --package ./dist/MyApp.zip
+```
+
+Verify a recursive `SHA256SUMS.txt` against the exact current directory contents:
+
+```sh
+builder-upt verify --checksums ./dist
+```
+
+For repeatable ZIP packaging of the same file bytes and metadata:
+
+```sh
+builder-upt package ./path/to/publishable-project --output ../release --reproducible
+```
+
+The reproducible flag applies to ZIP packaging only. It does not prove that the source project itself can be rebuilt bit-for-bit on independent hosts. A receipt checksum is not a signature, and the local build executor is not a sandbox.
