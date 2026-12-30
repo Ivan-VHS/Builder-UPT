@@ -29,7 +29,7 @@ from .safety import (
 LogCallback = Callable[[str], None]
 _PLAN_SCHEMA = "builder-upt.build-plan.v1"
 _RECEIPT_SCHEMA = "builder-upt.build-receipt.v1"
-_OUTPUT_TAIL_CHARS = 20_000
+_OUTPUT_TAIL_CHARS = 8_000
 _OUTPUT_QUEUE_LINES = 64
 _READ_CHUNK_CHARS = 8192
 
@@ -315,6 +315,7 @@ def _validate_plan(plan: BuildPlan) -> None:
 
     seen: set[str] = set()
     artifact_paths: set[str] = set()
+    artifact_count = 0
     for step in plan.ordered_steps:
         if (
             not isinstance(step, BuildStep)
@@ -347,6 +348,9 @@ def _validate_plan(plan: BuildPlan) -> None:
         if not isinstance(step.expected_artifacts, (tuple, list)):
             raise SafetyError(f"Invalid expected_artifacts for step {step.step_id}")
         for relative in step.expected_artifacts:
+            artifact_count += 1
+            if artifact_count > 20_000:
+                raise SafetyError("Build plan exceeds the 20,000-artifact execution limit")
             validate_relative_artifact_name(relative)
             key = relative.casefold()
             if key in artifact_paths:
