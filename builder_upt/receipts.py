@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import stat
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -45,6 +47,40 @@ def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
+def _read_receipt_bytes(source: Path) -> bytes:
+    """Read a bounded regular receipt through one no-follow descriptor."""
+    if source.is_symlink():
+        raise BuildError("Build receipt must be a regular, non-symlink file")
+    flags = os.O_RDONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    if hasattr(os, "O_BINARY"):
+        flags |= os.O_BINARY
+    descriptor = os.open(source, flags)
+    try:
+        if source.is_symlink():
+            raise BuildError("Build receipt was replaced by a symbolic link")
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise BuildError("Build receipt must be a regular file")
+        if metadata.st_size > _MAX_RECEIPT_BYTES:
+            raise BuildError("Build receipt exceeds the 16 MiB size limit")
+        chunks = bytearray()
+        with os.fdopen(descriptor, "rb", closefd=True) as stream:
+            descriptor = -1
+            while True:
+                chunk = stream.read(min(64 * 1024, _MAX_RECEIPT_BYTES + 1 - len(chunks)))
+                if not chunk:
+                    break
+                chunks.extend(chunk)
+                if len(chunks) > _MAX_RECEIPT_BYTES:
+                    raise BuildError("Build receipt exceeds the 16 MiB size limit")
+        return bytes(chunks)
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
 def _parse_timestamp(value: Any, field: str) -> datetime:
     if not isinstance(value, str) or not value or len(value) > 64:
         raise BuildError(f"Build receipt {field} timestamp is invalid")
@@ -70,14 +106,8 @@ def verify_build_receipt(
     and does not authenticate who produced the receipt.
     """
     source = receipt_path.expanduser()
-    if source.is_symlink() or not source.is_file():
-        raise BuildError("Build receipt must be a regular, non-symlink file")
-    if source.stat().st_size > _MAX_RECEIPT_BYTES:
-        raise BuildError("Build receipt exceeds the 16 MiB size limit")
     try:
-        raw = source.read_bytes()
-        if len(raw) > _MAX_RECEIPT_BYTES:
-            raise BuildError("Build receipt exceeds the 16 MiB size limit")
+        raw = _read_receipt_bytes(source)
         receipt = json.loads(
             raw.decode("utf-8"),
             object_pairs_hook=_reject_duplicate_keys,
