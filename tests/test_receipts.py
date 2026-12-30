@@ -78,3 +78,26 @@ def test_build_receipt_verifier_rejects_failed_step_in_success_receipt(tmp_path)
     path.write_text(json.dumps(receipt), encoding="utf-8")
     with pytest.raises(BuildError, match="non-successful build step"):
         verify_build_receipt(path)
+
+
+
+def test_receipt_verifier_rejects_symlink_receipt_paths(tmp_path):
+    real = tmp_path / "real-receipt.json"
+    real.write_text("{}", encoding="utf-8")
+    link = tmp_path / "builder-upt-receipt.json"
+    try:
+        link.symlink_to(real)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable")
+    with pytest.raises(BuildError, match="non-symlink"):
+        verify_build_receipt(link)
+
+
+def test_receipt_verifier_enforces_input_size_limit(tmp_path, monkeypatch):
+    import builder_upt.receipts as receipts
+
+    path = tmp_path / "builder-upt-receipt.json"
+    path.write_text(" " * 17, encoding="utf-8")
+    monkeypatch.setattr(receipts, "_MAX_RECEIPT_BYTES", 16)
+    with pytest.raises(BuildError, match="16 MiB size limit"):
+        verify_build_receipt(path)
