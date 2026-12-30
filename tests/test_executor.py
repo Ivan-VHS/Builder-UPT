@@ -1,6 +1,6 @@
 from pathlib import Path
 import pytest
-from builder_upt.errors import SafetyError
+from builder_upt.errors import BuildError, SafetyError
 from builder_upt.models import BuildPlan, BuildStep
 from builder_upt.executor import run_plan
 from builder_upt.safety import validate_relative_artifact
@@ -33,8 +33,13 @@ def test_missing_expected_artifact_fails(tmp_path):
         BuildStep("noop", (), "python", ("python", "-c", "print('done')"), ("missing.bin",)),
     ))
     source=tmp_path/"src"; source.mkdir()
-    with pytest.raises(Exception, match="Expected artifact is missing"):
-        run_plan(plan, source, output=tmp_path/"cache", confirm=True)
+    output = tmp_path / "cache"
+    with pytest.raises(BuildError, match="Expected artifact is missing"):
+        run_plan(plan, source, output=output, confirm=True)
+    import json
+    receipt = json.loads((output / "builder-upt-receipt.json").read_text(encoding="utf-8"))
+    assert receipt["status"] == "failed"
+    assert receipt["artifacts"][0]["status"] == "missing"
 
 
 @pytest.mark.parametrize("relative", [
@@ -64,3 +69,88 @@ def test_artifact_symlink_cannot_escape_output_root(tmp_path):
         pytest.skip("directory symlinks are unavailable on this platform")
     with pytest.raises(SafetyError):
         validate_relative_artifact(root, "linked/artifact.bin")
+
+
+
+def test_nonzero_exit_persists_a_failed_build_receipt(tmp_path):
+    import json
+    from builder_upt.errors import BuildError
+
+    source = tmp_path / "source"
+    source.mkdir()
+    output = tmp_path / "cache"
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1", "demo", "test", "verified",
+        (BuildStep("fail", (), "python", ("python", "-c", "raise SystemExit(9)")),),
+    )
+
+    with pytest.raises(BuildError, match="exit code 9"):
+        run_plan(plan, source, output=output, confirm=True)
+
+    receipt = json.loads((output / "builder-upt-receipt.json").read_text(encoding="utf-8"))
+    assert receipt["status"] == "failed"
+    assert receipt["failure"]["code"] == "BUILDER-E040"
+    assert receipt["steps"][0]["exit_code"] == 9
+    assert receipt["steps"][0]["status"] == "failed"
+
+
+def test_rejected_shell_command_persists_a_failed_build_receipt(tmp_path):
+    import json
+    from builder_upt.errors import SafetyError
+
+    source = tmp_path / "source"
+    source.mkdir()
+    output = tmp_path / "cache"
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1", "demo", "test", "verified",
+        (BuildStep("unsafe", (), "shell", ("bash", "-c", "echo unsafe")),),
+    )
+
+    with pytest.raises(SafetyError):
+        run_plan(plan, source, output=output, confirm=True)
+
+    receipt = json.loads((output / "builder-upt-receipt.json").read_text(encoding="utf-8"))
+    assert receipt["status"] == "failed"
+    assert receipt["failure"]["code"] == "BUILDER-E050"
+    assert receipt["steps"][0]["status"] == "rejected"
+
+
+
+def test_timeout_persists_a_failed_build_receipt(tmp_path):
+    import json
+
+    source = tmp_path / "source"
+    source.mkdir()
+    output = tmp_path / "cache"
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1", "demo", "test", "verified",
+        (BuildStep("wait", (), "python", ("python", "-c", "import time; time.sleep(10)"),
+                   timeout_seconds=1),),
+    )
+
+    with pytest.raises(BuildError, match="timed out"):
+        run_plan(plan, source, output=output, confirm=True)
+
+    receipt = json.loads((output / "builder-upt-receipt.json").read_text(encoding="utf-8"))
+    assert receipt["status"] == "failed"
+    assert receipt["steps"][0]["status"] == "timeout"
+
+
+def test_launch_failure_persists_a_failed_build_receipt(tmp_path):
+    import json
+
+    source = tmp_path / "source"
+    source.mkdir()
+    output = tmp_path / "cache"
+    missing_executable = str(tmp_path / "missing-tool")
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1", "demo", "test", "verified",
+        (BuildStep("launch", (), "missing", (missing_executable,)),),
+    )
+
+    with pytest.raises(BuildError, match="Cannot launch"):
+        run_plan(plan, source, output=output, confirm=True)
+
+    receipt = json.loads((output / "builder-upt-receipt.json").read_text(encoding="utf-8"))
+    assert receipt["status"] == "failed"
+    assert receipt["steps"][0]["status"] == "launch_failed"

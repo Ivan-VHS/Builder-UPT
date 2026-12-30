@@ -159,3 +159,38 @@ def test_checksum_manifest_rejects_path_traversal(tmp_path):
     (output / "SHA256SUMS.txt").write_text(f"{digest}  ../outside.bin\\n", encoding="utf-8")
     with pytest.raises(PackageError, match="invalid or duplicate"):
         verify_checksums(output)
+
+
+
+def test_checksum_manifest_covers_nested_files_and_regular_temp_files(tmp_path):
+    output = tmp_path / "dist"
+    nested = output / "nested" / "release"
+    nested.mkdir(parents=True)
+    (output / "app.zip").write_bytes(b"archive")
+    (nested / "app.exe").write_bytes(b"binary")
+    (output / "previous.tmp").write_text("kept as a real artifact", encoding="utf-8")
+
+    write_checksums(output)
+
+    assert verify_checksums(output) == {"valid": True, "files": 3}
+
+
+def test_checksum_manifest_rejects_control_characters_in_paths(tmp_path):
+    import pytest
+    from builder_upt.errors import PackageError
+    from builder_upt.packaging import _safe_archive_path, write_checksums
+
+    assert not _safe_archive_path("bad" + chr(10) + "name.bin")
+    assert not _safe_archive_path("bad" + chr(0) + "name.bin")
+    assert not _safe_archive_path("bad" + chr(127) + "name.bin")
+
+    import os
+    if os.name == "nt":
+        pytest.skip("Windows filenames cannot contain control characters")
+
+    output = tmp_path / "dist"
+    output.mkdir()
+    bad_name = output / ("invalid" + chr(10) + "name.bin")
+    bad_name.write_bytes(b"invalid path")
+    with pytest.raises(PackageError, match="Unsafe path"):
+        write_checksums(output)
