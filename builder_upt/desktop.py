@@ -61,10 +61,10 @@ class BuilderWorkbench(tk.Tk):
         self.bind("<Control-Shift-d>", lambda _event: self.run_doctor())
 
     def _style(self) -> None:
-        if apply_sovereign_theme is not None:
-            apply_sovereign_theme(self)
         style = ttk.Style(self)
         style.theme_use("clam")
+        if apply_sovereign_theme is not None:
+            style = apply_sovereign_theme(self)
         style.configure(".", background=BG, foreground=TEXT, font=("Segoe UI", 10))
         style.configure("TFrame", background=BG)
         style.configure("Panel.TFrame", background=PANEL)
