@@ -105,3 +105,52 @@ def test_verify_cli_requires_exactly_one_verification_subject():
         parser.parse_args(["verify"])
     with pytest.raises(SystemExit):
         parser.parse_args(["verify", "--receipt", "receipt.json", "--package", "app.zip"])
+
+
+
+def test_cli_build_receipt_uses_the_exact_reviewed_plan_fingerprint(tmp_path, capsys):
+    from builder_upt.cli import _load_plan
+
+    project = tmp_path / "fingerprinted-project"
+    project.mkdir()
+    manifest = {
+        "schema": "builder-upt.project.v1",
+        "project_id": "fingerprinted-project",
+        "name": "Fingerprint check",
+        "version": "1.0.0",
+        "targets": [
+            {
+                "target_id": "local",
+                "maturity": "partial",
+                "steps": [
+                    {
+                        "step_id": "build",
+                        "dependencies": [],
+                        "toolchain": "python",
+                        "argv": [
+                            "python",
+                            "-c",
+                            "print('fingerprint-stable')",
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    (project / "builder-upt.json").write_text(
+        json.dumps(manifest), encoding="utf-8"
+    )
+    _, reviewed_plan = _load_plan(project, None)
+    expected_fingerprint = reviewed_plan.plan_sha256
+
+    output = tmp_path / "build-output"
+    args = Namespace(
+        path=str(project),
+        target=None,
+        output=str(output),
+        yes=True,
+    )
+    assert _cmd_build(args) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["plan_sha256"] == expected_fingerprint
+    assert receipt["status"] == "succeeded"
