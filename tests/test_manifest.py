@@ -4,9 +4,9 @@ from builder_upt.manifest import validate_manifest
 
 
 def valid():
-    return {"schema":"builder-upt.project.v1", "name":"demo", "targets":[
+    return {"schema":"builder-upt.project.v1", "project_id":"demo", "name":"demo", "version":"1.0.0", "targets":[
         {"target_id":"linux-x64", "maturity":"partial", "steps":[
-            {"step_id":"build", "argv":["cmake", "--build", "."], "dependencies":[]}
+            {"step_id":"build", "toolchain":"cmake", "argv":["cmake", "--build", "."], "dependencies":[]}
         ]}
     ]}
 
@@ -31,7 +31,7 @@ def test_unknown_dependency_rejected_during_manifest_validation():
 def test_duplicate_dependency_rejected():
     value = valid()
     value["targets"][0]["steps"].append(
-        {"step_id": "package", "argv": ["python", "-m", "zipfile"],
+        {"step_id": "package", "toolchain": "python", "argv": ["python", "-m", "zipfile"],
          "dependencies": ["build", "build"]}
     )
     with pytest.raises(ManifestError, match="duplicate dependencies"):
@@ -71,4 +71,30 @@ def test_whitespace_only_artifact_path_rejected():
     value = valid()
     value["targets"][0]["steps"][0]["expected_artifacts"] = ["   "]
     with pytest.raises(ManifestError, match="expected_artifacts"):
+        validate_manifest(value)
+
+
+def test_project_id_must_be_present_and_canonical():
+    value = valid()
+    del value["project_id"]
+    with pytest.raises(ManifestError, match="Project ID"):
+        validate_manifest(value)
+
+    value = valid()
+    value["project_id"] = "Not Canonical"
+    with pytest.raises(ManifestError, match="Project ID"):
+        validate_manifest(value)
+
+
+def test_project_version_is_required():
+    value = valid()
+    value["version"] = "   "
+    with pytest.raises(ManifestError, match="Project version"):
+        validate_manifest(value)
+
+
+def test_build_step_requires_toolchain():
+    value = valid()
+    del value["targets"][0]["steps"][0]["toolchain"]
+    with pytest.raises(ManifestError, match="toolchain"):
         validate_manifest(value)

@@ -1,5 +1,6 @@
 from __future__ import annotations
 import json
+import re
 from pathlib import Path
 from typing import Any
 from .errors import ManifestError
@@ -17,8 +18,14 @@ def load_manifest(path: Path) -> dict[str, Any]:
 def validate_manifest(data: Any) -> None:
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:
         raise ManifestError(f"Manifest schema must be {SCHEMA}")
+    project_id = data.get("project_id")
+    if not isinstance(project_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", project_id):
+        raise ManifestError("Project ID must start with a lowercase letter or digit and contain only lowercase letters, digits, '.', '_' or '-'")
     if not isinstance(data.get("name"), str) or not data["name"].strip():
         raise ManifestError("Project name is required")
+    version = data.get("version")
+    if not isinstance(version, str) or not version.strip():
+        raise ManifestError("Project version is required")
     targets = data.get("targets")
     if not isinstance(targets, list) or not targets:
         raise ManifestError("At least one target is required")
@@ -44,6 +51,9 @@ def validate_manifest(data: Any) -> None:
             if not isinstance(sid, str) or not sid.strip() or sid in step_ids:
                 raise ManifestError(f"Step IDs must be unique in target {target_id}")
             step_ids.add(sid)
+            toolchain = step.get("toolchain")
+            if not isinstance(toolchain, str) or not toolchain.strip():
+                raise ManifestError(f"Step {sid} must declare a non-empty toolchain")
             argv = step.get("argv")
             if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x.strip() for x in argv):
                 raise ManifestError(f"Step {sid} must have a non-empty argv string array")

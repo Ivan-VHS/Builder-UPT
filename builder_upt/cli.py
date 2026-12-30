@@ -35,8 +35,9 @@ def _load_plan(project_root: Path, target_id: str | None) -> tuple[dict[str, Any
 def _cmd_init(args: argparse.Namespace) -> int:
     root = Path(args.path).expanduser().resolve()
     project = detect_project(root)
+    project_id = re.sub(r"[^a-z0-9._-]+", "-", project.name.lower()).strip(".-_") or "project"
     template = {
-        "schema": "builder-upt.project.v1", "project_id": project.name.lower().replace(" ", "-"),
+        "schema": "builder-upt.project.v1", "project_id": project_id,
         "name": project.name, "version": "0.1.0", "description": "",
         "targets": [{"target_id": f"{platform.system().lower()}-{platform.machine().lower()}", "maturity": "partial",
                      "steps": _default_steps(project.kind)}],
