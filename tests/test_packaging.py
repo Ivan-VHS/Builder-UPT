@@ -81,6 +81,9 @@ def test_reproducible_package_has_identical_sha256_for_same_inputs(tmp_path):
         arch="x64",
         reproducible=True,
     )
+    if os.name == "posix":
+        (source / "app.txt").chmod(0o755)
+        (source / "nested" / "data.bin").chmod(0o600)
     second = create_portable_zip(
         source,
         tmp_path / "two.zip",
