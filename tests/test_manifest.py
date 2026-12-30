@@ -1,3 +1,4 @@
+import copy
 import json
 import tomllib
 from pathlib import Path
@@ -33,7 +34,7 @@ def test_empty_command_rejected():
         validate_manifest(value)
 
 
-def test_project_id_must_be_present_and_non_empty():
+def test_duplicate_dependencies_are_rejected():
     value = valid()
     value["targets"][0]["steps"].append(
         {"step_id": "package", "toolchain": "python", "argv": ["python", "-m", "zipfile"],
@@ -41,6 +42,34 @@ def test_project_id_must_be_present_and_non_empty():
     )
     with pytest.raises(ManifestError, match="duplicate dependencies"):
         validate_manifest(value)
+
+def test_unknown_and_self_dependencies_are_rejected():
+    value = valid()
+    value["targets"][0]["steps"][0]["dependencies"] = ["missing"]
+    with pytest.raises(ManifestError, match="unknown dependencies"):
+        validate_manifest(value)
+
+    value = valid()
+    value["targets"][0]["steps"][0]["dependencies"] = ["build"]
+    with pytest.raises(ManifestError, match="cannot depend on itself"):
+        validate_manifest(value)
+
+def test_duplicate_step_identifiers_are_rejected_once():
+    value = valid()
+    value["targets"][0]["steps"].append(
+        {"step_id": "build", "toolchain": "cmake", "argv": ["cmake", "--build", "."],
+         "dependencies": []}
+    )
+    with pytest.raises(ManifestError, match="Step IDs must be unique"):
+        validate_manifest(value)
+
+def test_multiple_independent_steps_validate_successfully():
+    value = valid()
+    value["targets"][0]["steps"].append(
+        {"step_id": "package", "toolchain": "python", "argv": ["python", "-m", "zipfile"],
+         "dependencies": ["build"]}
+    )
+    validate_manifest(value)
 
 
 @pytest.mark.parametrize("maturity", [[], {}, True, "unknown"])
