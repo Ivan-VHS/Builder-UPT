@@ -1,3 +1,4 @@
+import os
 import json
 import zipfile
 from builder_upt.packaging import create_portable_zip, verify_portable_zip, write_checksums, verify_checksums
