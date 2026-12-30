@@ -77,9 +77,11 @@ Builder-UPT не вважає, що право на запуск збірки н
 ## Розробка
 
 ~~~bash
-python -m pip install -e ".[freeze]"
+python -m pip install -e ".[test,freeze]"
 python -m pytest
 ~~~
+
+GitHub Actions перевіряє Python 3.11, 3.12 і 3.13 на Ubuntu та Windows, включно з test extra і збиранням wheel. Це опис матриці CI, а не гарантія для кожного зовнішнього toolchain чи desktop host; результат перевіряйте для точного commit.
 
 ## Участь і ліцензія
 

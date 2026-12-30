@@ -20,3 +20,34 @@ def test_env_injection_variables_are_removed():
 
 def test_artifact_path_traversal_is_blocked(tmp_path):
     with pytest.raises(SafetyError): validate_relative_artifact(tmp_path, "../../outside")
+
+
+def test_windows_shell_path_is_blocked_on_posix():
+    with pytest.raises(SafetyError):
+        validate_command([r"C:\Windows\System32\cmd.exe", "/c", "echo unsafe"])
+
+
+def test_whitespace_only_command_argument_is_rejected():
+    with pytest.raises(SafetyError):
+        validate_command(["cmake", "   "])
+
+
+def test_output_ancestor_of_source_tree_is_rejected(tmp_path):
+    project = tmp_path / "workspace" / "source"
+    project.mkdir(parents=True)
+    with pytest.raises(SafetyError, match="overlap"):
+        safe_output_root(tmp_path / "cache", project, project.parent)
+
+
+
+def test_null_byte_in_command_argument_is_rejected():
+    with pytest.raises(SafetyError, match="NUL"):
+        validate_command(["python", "-c", "print('safe')" + chr(0)])
+
+
+def test_control_characters_in_artifact_path_are_rejected(tmp_path):
+    from builder_upt.safety import validate_relative_artifact
+
+    for control in (chr(0), chr(10), chr(127)):
+        with pytest.raises(SafetyError):
+            validate_relative_artifact(tmp_path, "build" + control + "artifact.bin")
