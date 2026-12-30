@@ -1,297 +1,218 @@
-"""Builder-UPT native desktop workbench. Built with Python's Tk toolkit."""
+"""Builder-UPT — native local build and toolchain workbench."""
 from __future__ import annotations
-import json
+
+import os
 import queue
-import sys
+import shutil
+import subprocess
 import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from builder_upt.detect import detect_project, inventory
-from builder_upt.errors import BuilderError
-from builder_upt.executor import run_plan
-from builder_upt.manifest import load_manifest
-from builder_upt.planner import build_plan
-from builder_upt.safety import safe_output_root
-from builder_upt.executor import default_cache_root
-
-_SOVEREIGN_UI_DIR = Path(__file__).resolve().parents[1] / "design-system" / "sovereign"
-if _SOVEREIGN_UI_DIR.is_dir():
-    sys.path.insert(0, str(_SOVEREIGN_UI_DIR))
-try:
-    from sovereign_tk import apply_sovereign_theme
-except ImportError:  # Source distributions may omit optional design assets.
-    apply_sovereign_theme = None
-
-BG = "#08090B"
-PANEL = "#111417"
-PANEL_HI = "#171B1F"
-LINE = "#343A40"
-TEXT = "#F5F6F4"
-MUTED = "#A4ACB0"
-ACCENT = "#71A8F8"
-ACCENT_SECONDARY = "#F0C56D"
-GREEN = "#71D3A0"
-RED = "#FF7D82"
-
-class BuilderWorkbench(tk.Tk):
+class BuilderUPT(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
-        self.title("Builder-UPT · Project Foundry")
-        screen_width = self.winfo_screenwidth()
-        screen_height = self.winfo_screenheight()
-        target_width = min(1600, int(screen_width * 0.94), int(screen_height * 0.90 * 16 / 9))
-        target_width = max(920, target_width)
-        target_height = round(target_width * 9 / 16)
-        left = max(0, (screen_width - target_width) // 2)
-        top = max(0, (screen_height - target_height) // 2)
-        self.geometry(f"{target_width}x{target_height}+{left}+{top}")
-        self.minsize(min(920, target_width), round(min(920, target_width) * 9 / 16))
-        self.configure(bg=BG)
-        self.project = None
-        self.manifest = None
-        self.plan = None
+        self.title("Builder-UPT / Project Foundry")
+        self.geometry("1380x860")
+        self.minsize(1080, 700)
+        self.configure(bg="#EAF0F8")
+        self.project: Path | None = None
+        self.project_kind = ""
         self.busy = False
         self.events: queue.Queue[tuple[str, str]] = queue.Queue()
-        self._style()
-        self._layout()
+        self._build()
         self._refresh_toolchains()
-        self.after(100, self._poll)
-        self.bind("<Control-o>", lambda _event: self.open_project())
-        self.bind("<Control-r>", lambda _event: self.prepare_build())
+        self.after(100, self._poll_events)
 
-    def _style(self) -> None:
-        if apply_sovereign_theme is not None:
-            apply_sovereign_theme(self)
+    def _build(self) -> None:
         style = ttk.Style(self)
         style.theme_use("clam")
-        style.configure(".", background=BG, foreground=TEXT, font=("Segoe UI", 10))
-        style.configure("TFrame", background=BG)
-        style.configure("Panel.TFrame", background=PANEL)
-        style.configure("TLabel", background=PANEL, foreground=TEXT)
-        style.configure("Muted.TLabel", background=PANEL, foreground=MUTED)
-        style.configure("Accent.TButton", background=ACCENT, foreground="#101214", padding=(15, 10), borderwidth=0,
-                        font=("Segoe UI Semibold", 10))
-        style.map("Accent.TButton", background=[("active", "#FFE27A"), ("disabled", "#645A20")])
-        style.configure("Quiet.TButton", background=PANEL_HI, foreground=TEXT, padding=(12, 9), borderwidth=0)
-        style.map("Quiet.TButton", background=[("active", "#29323B")])
-        style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT, rowheight=29,
-                        borderwidth=0, font=("Segoe UI", 9))
-        style.configure("Treeview.Heading", background=PANEL_HI, foreground=MUTED, relief="flat", font=("Segoe UI Semibold", 9))
-        style.map("Treeview", background=[("selected", "#3B3520")], foreground=[("selected", TEXT)])
+        style.configure(".", font=("Segoe UI", 10), background="#F3F6FB", foreground="#182A45")
+        style.configure("TFrame", background="#F3F6FB")
+        style.configure("Panel.TFrame", background="#FFFFFF", relief="ridge", borderwidth=1)
+        style.configure("TLabel", background="#FFFFFF", foreground="#182A45")
+        style.configure("Muted.TLabel", foreground="#647A98")
+        style.configure("Hero.TLabel", background="#102443", foreground="#F4F8FF", font=("Segoe UI Semibold", 23))
+        style.configure("TButton", background="#DFE8F4", foreground="#173355", padding=(12, 9), bordercolor="#B8C9DE")
+        style.map("TButton", background=[("active", "#CFDDF0"), ("pressed", "#BED0E7")])
+        style.configure("Accent.TButton", background="#F0A64B", foreground="#211B13", padding=(14, 10), font=("Segoe UI Semibold", 10))
+        style.map("Accent.TButton", background=[("active", "#FFC16F"), ("pressed", "#D78A32")])
 
-    def _card(self, parent: tk.Widget, title: str) -> ttk.Frame:
-        frame = ttk.Frame(parent, style="Sovereign.Surface.TFrame", padding=14)
-        ttk.Label(frame, text=title, style="Sovereign.Eyebrow.TLabel").pack(anchor="w", pady=(0, 10))
-        return frame
-
-    def _layout(self) -> None:
-        shell = tk.Frame(self, bg=BG, padx=22, pady=18)
+        shell = ttk.Frame(self, padding=18)
         shell.pack(fill="both", expand=True)
-        header = tk.Frame(shell, bg=BG)
-        header.pack(fill="x", pady=(0, 17))
-        brand = tk.Frame(header, bg=BG)
-        brand.pack(side="left")
-        tk.Label(brand, text="B", bg=ACCENT, fg="#111315", font=("Segoe UI Black", 19), width=2, height=1).pack(side="left", padx=(0, 12))
-        titles = tk.Frame(brand, bg=BG)
-        titles.pack(side="left")
-        tk.Label(titles, text="BUILDER-UPT", bg=BG, fg=TEXT, font=("Segoe UI Semibold", 19)).pack(anchor="w")
-        tk.Label(titles, text="PROJECT FOUNDRY   /   BUILD · VERIFY · PACKAGE", bg=BG, fg=MUTED, font=("Consolas", 8)).pack(anchor="w", pady=(3, 0))
-        ttk.Button(header, text="OPEN PROJECT  ↗", style="Accent.TButton", command=self.open_project).pack(side="right")
+        banner = tk.Canvas(shell, height=84, bg="#102443", highlightthickness=0)
+        banner.pack(fill="x", pady=(0, 14))
+        for x in range(0, 1400, 24):
+            banner.create_line(x, 0, x-84, 84, fill="#1E3D64")
+        banner.create_text(22, 22, text="BUILDER-UPT", anchor="nw", fill="#FFFFFF", font=("Segoe UI Semibold", 22))
+        banner.create_text(24, 58, text="PROJECT FOUNDRY   /   LOCAL TOOLCHAIN · REPRODUCIBLE OUTPUT", anchor="nw", fill="#AFC7E5", font=("Cascadia Mono", 9))
+        ttk.Button(shell, text="Open project folder", style="Accent.TButton", command=self.open_project).pack(anchor="e", pady=(0, 12))
 
-        self.status_var = tk.StringVar(value="STANDBY  /  NO PROJECT")
-        status = tk.Label(shell, textvariable=self.status_var, bg="#11161A", fg=ACCENT, anchor="w", padx=12, pady=8,
-                          font=("Consolas", 9))
-        status.pack(fill="x", pady=(0, 13))
+        body = ttk.Frame(shell)
+        body.pack(fill="both", expand=True)
+        source = ttk.Frame(body, style="Panel.TFrame", padding=16)
+        source.pack(side="left", fill="y")
+        source.configure(width=310)
+        source.pack_propagate(False)
+        ttk.Label(source, text="SOURCE PACKAGE", font=("Segoe UI Semibold", 11)).pack(anchor="w")
+        self.project_name = ttk.Label(source, text="No project selected", font=("Segoe UI Semibold", 15), wraplength=260)
+        self.project_name.pack(anchor="w", pady=(16, 7))
+        self.project_path = ttk.Label(source, text="Choose a local project folder containing CMakeLists.txt or Cargo.toml.", style="Muted.TLabel", wraplength=260)
+        self.project_path.pack(anchor="w")
+        ttk.Separator(source).pack(fill="x", pady=16)
+        ttk.Label(source, text="DETECTED BUILD SYSTEM", style="Muted.TLabel").pack(anchor="w")
+        self.kind_label = ttk.Label(source, text="—", font=("Segoe UI Semibold", 13))
+        self.kind_label.pack(anchor="w", pady=(4, 12))
+        ttk.Label(source, text="OUTPUT DESTINATION", style="Muted.TLabel").pack(anchor="w")
+        self.output_label = ttk.Label(source, text="Per-user build cache", wraplength=260)
+        self.output_label.pack(anchor="w", pady=(4, 12))
+        self.build_button = ttk.Button(source, text="Configure + Build", style="Accent.TButton", command=self.start_build, state="disabled")
+        self.build_button.pack(fill="x", pady=(12, 6))
+        ttk.Button(source, text="Refresh toolchains", command=self._refresh_toolchains).pack(fill="x")
+        ttk.Label(source, text="Source files are not rewritten. Build output is placed in the user's cache directory.",
+                  style="Muted.TLabel", wraplength=260).pack(anchor="w", pady=(18, 0))
 
-        columns = tk.Frame(shell, bg=BG)
-        columns.pack(fill="both", expand=True)
-        left = tk.Frame(columns, bg=BG, width=290)
-        left.pack(side="left", fill="y")
-        left.pack_propagate(False)
-        centre = tk.Frame(columns, bg=BG)
+        centre = ttk.Frame(body, style="Panel.TFrame", padding=16)
         centre.pack(side="left", fill="both", expand=True, padx=12)
-        right = tk.Frame(columns, bg=BG, width=250)
-        right.pack(side="left", fill="y")
-        right.pack_propagate(False)
-
-        source = self._card(left, "01  /  SOURCE PACKAGE")
-        source.pack(fill="x", pady=(0, 12))
-        self.project_title = tk.Label(source, text="No project selected", bg=PANEL, fg=TEXT,
-                                      font=("Segoe UI Semibold", 15), anchor="w", justify="left", wraplength=250)
-        self.project_title.pack(fill="x")
-        self.project_path = tk.Label(source, text="Open a project folder to inspect its build system.",
-                                     bg=PANEL, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left", wraplength=250)
-        self.project_path.pack(fill="x", pady=(7, 12))
-        self.detected = tk.Label(source, text="BUILD SYSTEM  /  —", bg=PANEL_HI, fg=ACCENT,
-                                 font=("Consolas", 9), padx=9, pady=8, anchor="w")
-        self.detected.pack(fill="x")
-        self.output_text = tk.Label(source, text="OUTPUT  /  per-user cache", bg=PANEL, fg=MUTED,
-                                    font=("Consolas", 8), anchor="w", justify="left", wraplength=250)
-        self.output_text.pack(fill="x", pady=(12, 3))
-        self.plan_button = ttk.Button(source, text="VALIDATE BUILD PLAN", style="Quiet.TButton", command=self.prepare_build)
-        self.plan_button.pack(fill="x", pady=(10, 6))
-        self.build_button = ttk.Button(source, text="CONFIRM + BUILD  →", style="Accent.TButton", command=self.start_build, state="disabled")
-        self.build_button.pack(fill="x")
-        self.package_button = ttk.Button(source, text="CREATE PORTABLE ZIP", style="Quiet.TButton", command=self.package_project, state="disabled")
-        self.package_button.pack(fill="x", pady=(7, 0))
-        tk.Label(source, text="Source tree stays untouched. Build output is isolated in the user's cache directory.",
-                 bg=PANEL, fg=MUTED, font=("Segoe UI", 8), wraplength=245, justify="left").pack(anchor="w", pady=(14, 0))
-
-        matrix = self._card(centre, "02  /  BUILD MATRIX")
-        matrix.pack(fill="x", pady=(0, 12))
-        self.matrix = ttk.Treeview(matrix, columns=("status", "version", "path"), show="headings", height=6)
-        for key, title, width in (("status", "TOOLCHAIN", 110), ("version", "STATUS / VERSION", 180), ("path", "EXECUTABLE", 320)):
-            self.matrix.heading(key, text=title)
-            self.matrix.column(key, width=width, anchor="w")
-        self.matrix.pack(fill="x")
-
-        log_panel = self._card(centre, "03  /  EXECUTION CONSOLE")
-        log_panel.pack(fill="both", expand=True)
-        self.log = tk.Text(log_panel, bg="#080A0C", fg="#D9E0E5", insertbackground=ACCENT, relief="flat",
-                           font=("Cascadia Mono", 9), padx=13, pady=12, wrap="word", height=18,
-                           selectbackground="#38424A", highlightthickness=1, highlightbackground=LINE)
+        ttk.Label(centre, text="BUILD MATRIX", font=("Segoe UI Semibold", 11)).pack(anchor="w")
+        ttk.Label(centre, text="Choose the matching host toolchain; cross-compilers are reported separately.",
+                  style="Muted.TLabel").pack(anchor="w", pady=(4, 12))
+        matrix = ttk.Frame(centre)
+        matrix.pack(fill="x")
+        self.matrix_values = {}
+        for name, detail in (("HOST", "Detected host architecture"), ("CMAKE", "Configure and compile"), ("CARGO", "Rust release profile")):
+            card = ttk.Frame(matrix, style="Panel.TFrame", padding=12)
+            card.pack(side="left", fill="x", expand=True, padx=(0, 8))
+            ttk.Label(card, text=name, style="Muted.TLabel").pack(anchor="w")
+            value = ttk.Label(card, text="Not checked", font=("Segoe UI Semibold", 12))
+            value.pack(anchor="w", pady=(5, 2))
+            ttk.Label(card, text=detail, style="Muted.TLabel", wraplength=145).pack(anchor="w")
+            self.matrix_values[name] = value
+        ttk.Label(centre, text="BUILD LOG", font=("Segoe UI Semibold", 11)).pack(anchor="w", pady=(22, 8))
+        self.log = tk.Text(centre, bg="#0E1D31", fg="#DCE9FA", insertbackground="#F0A64B", relief="flat",
+                           padx=12, pady=12, wrap="word", font=("Cascadia Mono", 9))
         self.log.pack(fill="both", expand=True)
-        self.log.insert("1.0", "Builder-UPT is ready.\n\nOpen a project to inspect supported manifests and installed toolchains.\n")
+        self.log.insert("1.0", "Builder-UPT is ready. Open a local CMake or Cargo project to inspect its build plan.\n")
         self.log.configure(state="disabled")
 
-        detail = self._card(right, "04  /  RELEASE CONTROL")
-        detail.pack(fill="x", pady=(0, 12))
-        self.release_status = tk.Label(detail, text="NOT PREPARED", bg=PANEL_HI, fg=MUTED,
-                                       font=("Consolas", 9), pady=10)
-        self.release_status.pack(fill="x")
-        self.target_var = tk.StringVar(value="Detected target")
-        tk.Label(detail, textvariable=self.target_var, bg=PANEL, fg=TEXT, font=("Segoe UI Semibold", 11),
-                 wraplength=200, justify="left").pack(anchor="w", pady=(13, 5))
-        tk.Label(detail, text="PLAN ONLY until you explicitly confirm. No remote execution, no hidden shell, no source rewriting.",
-                 bg=PANEL, fg=MUTED, font=("Segoe UI", 8), wraplength=205, justify="left").pack(anchor="w")
-        ttk.Button(detail, text="REFRESH TOOLCHAINS", style="Quiet.TButton", command=self._refresh_toolchains).pack(fill="x", pady=(14, 0))
+        tools = ttk.Frame(body, style="Panel.TFrame", padding=14)
+        tools.pack(side="left", fill="y")
+        tools.configure(width=230)
+        tools.pack_propagate(False)
+        ttk.Label(tools, text="TOOLCHAIN STATUS", font=("Segoe UI Semibold", 11)).pack(anchor="w")
+        self.tool_list = tk.Listbox(tools, bg="#F5F8FD", fg="#1D3555", relief="flat", highlightthickness=0,
+                                    font=("Cascadia Mono", 9), activestyle="none")
+        self.tool_list.pack(fill="both", expand=True, pady=(12, 10))
+        self.status = ttk.Label(shell, text="READY  ·  NO BUILD RUNNING", style="Muted.TLabel")
+        self.status.pack(anchor="w", pady=(12, 0))
 
-        about = self._card(right, "05  /  SUPPORTED INPUTS")
-        about.pack(fill="x")
-        tk.Label(about, text="CMake · Cargo · .NET · Go\nPython · Node · Java · Make\n\nNative desktop / CLI\nPortable ZIP + SHA-256", bg=PANEL,
-                 fg=MUTED, font=("Segoe UI", 9), justify="left").pack(anchor="w")
+    def _refresh_toolchains(self) -> None:
+        tools = ("cmake", "ninja", "clang", "gcc", "cargo", "rustc", "dotnet")
+        found = {name: shutil.which(name) for name in tools}
+        self.tool_list.delete(0, "end")
+        for name, path in found.items():
+            self.tool_list.insert("end", f"{'●' if path else '○'}  {name:<8} {'available' if path else 'not found'}")
+        self.matrix_values["CMAKE"].configure(text="Available" if found["cmake"] else "Missing")
+        self.matrix_values["CARGO"].configure(text="Available" if found["cargo"] else "Missing")
+        self.matrix_values["HOST"].configure(text=os.environ.get("PROCESSOR_ARCHITECTURE", os.uname().machine if hasattr(os, "uname") else "Unknown"))
+
+    def open_project(self) -> None:
+        selected = filedialog.askdirectory(title="Select a local project folder")
+        if not selected:
+            return
+        path = Path(selected)
+        if (path / "CMakeLists.txt").is_file():
+            kind = "CMake"
+        elif (path / "Cargo.toml").is_file():
+            kind = "Cargo"
+        else:
+            messagebox.showwarning("Unsupported project", "This first native profile accepts a CMakeLists.txt or Cargo.toml project.", parent=self)
+            return
+        self.project = path
+        self.project_kind = kind
+        self.project_name.configure(text=path.name)
+        self.project_path.configure(text=str(path))
+        self.kind_label.configure(text=kind)
+        self.output_label.configure(text=str(self._build_root()))
+        tool = shutil.which("cmake" if kind == "CMake" else "cargo")
+        self.build_button.configure(state="normal" if tool else "disabled")
+        self._append(f"\nPROJECT  {path}\nSYSTEM   {kind}\nOUTPUT   {self._build_root()}\n")
+        self.status.configure(text="PROJECT INSPECTED  ·  READY TO BUILD" if tool else f"{kind.upper()} TOOLCHAIN MISSING")
+
+    def _build_root(self) -> Path:
+        if os.name == "nt":
+            base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
+        else:
+            base = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+        return base / "Builder-UPT" / "builds" / (self.project.name if self.project else "unassigned")
 
     def _append(self, value: str) -> None:
         self.log.configure(state="normal")
-        self.log.insert("end", value + ("" if value.endswith("\n") else "\n"))
+        self.log.insert("end", value)
         self.log.see("end")
         self.log.configure(state="disabled")
 
-    def _refresh_toolchains(self) -> None:
-        for item in self.matrix.get_children():
-            self.matrix.delete(item)
-        for tool in inventory():
-            status = tool.version or ("available" if tool.available else "not installed")
-            self.matrix.insert("", "end", values=(tool.name, status, tool.executable or "—"))
-
-    def open_project(self) -> None:
-        selected = filedialog.askdirectory(title="Select project folder")
-        if not selected:
-            return
-        try:
-            from builder_upt.detect import detect_project
-            self.project = detect_project(Path(selected))
-        except BuilderError as error:
-            messagebox.showwarning("Project not recognized", f"{error.code}: {error.message}", parent=self)
-            return
-        self.project_title.configure(text=self.project.name)
-        self.project_path.configure(text=str(self.project.root))
-        self.detected.configure(text=f"BUILD SYSTEM  /  {self.project.kind.upper()}")
-        output = safe_output_root(default_cache_root(), self.project.root)
-        self.output_text.configure(text=f"OUTPUT  /  {output}")
-        self.package_button.configure(state="normal")
-        self.build_button.configure(state="disabled")
-        self.plan = None
-        self._append(f"\nPROJECT  {self.project.root}\nDETECTED {self.project.kind}\nCACHE    {output}")
-        self.status_var.set("PROJECT INSPECTED  /  VALIDATE PLAN TO CONTINUE")
-        self.release_status.configure(text="INSPECTED", fg=ACCENT)
-        self.target_var.set(f"Detected: {self.project.kind}")
-
-    def prepare_build(self) -> None:
-        if not self.project:
-            messagebox.showinfo("No project", "Open a project folder first.", parent=self)
-            return
-        path = self.project.root / "builder-upt.json"
-        if not path.is_file():
-            messagebox.showwarning("Manifest required", "Run `builder-upt init` in this project, then review builder-upt.json.", parent=self)
-            return
-        try:
-            self.manifest = load_manifest(path)
-            target = self.manifest["targets"][0]
-            self.plan = build_plan(self.manifest["project_id"], target, target["steps"])
-        except (BuilderError, KeyError, IndexError) as error:
-            messagebox.showerror("Build plan rejected", str(error), parent=self)
-            self.plan = None
-            return
-        self.build_button.configure(state="normal")
-        self.release_status.configure(text="PLAN VALIDATED", fg=GREEN)
-        self.target_var.set(f"Target: {self.plan.target_id}\nSteps: {len(self.plan.ordered_steps)}")
-        self.status_var.set("PLAN VALIDATED  /  AWAITING EXPLICIT BUILD CONFIRMATION")
-        self._append("\nPLAN VALIDATED — commands have not been run.")
-        for step in self.plan.ordered_steps:
-            self._append(f"  {step.step_id}: {' '.join(step.argv)}")
-
     def start_build(self) -> None:
-        if self.busy or not self.project or not self.plan:
+        if self.busy or not self.project:
             return
-        output = safe_output_root(default_cache_root(), self.project.root)
-        if not messagebox.askyesno("Confirm build execution",
-                                   f"Run {len(self.plan.ordered_steps)} declared step(s)?\n\nOutput: {output}\n\nOnly direct argv commands will run.", parent=self):
+        command = "CMake configure + build" if self.project_kind == "CMake" else "Cargo release build"
+        if not messagebox.askyesno("Confirm local build", f"Run {command}?\n\nBuild outputs are written outside the source tree.", parent=self):
             return
         self.busy = True
         self.build_button.configure(state="disabled")
-        self.status_var.set("BUILD RUNNING  /  SOURCE TREE UNCHANGED")
-        self.release_status.configure(text="BUILDING", fg=ACCENT)
+        self.status.configure(text="BUILD RUNNING  ·  SOURCE TREE LEFT UNCHANGED")
         threading.Thread(target=self._build_worker, daemon=True).start()
 
-    def _build_worker(self) -> None:
-        assert self.project and self.plan
-        try:
-            receipt = run_plan(self.plan, self.project.root, confirm=True, log=lambda line: self.events.put(("line", line)))
-            self.events.put(("done", json.dumps(receipt, indent=2, ensure_ascii=False)))
-        except Exception as error:
-            self.events.put(("error", str(error)))
+    def _run_step(self, command: list[str], env: dict[str, str]) -> int:
+        self.events.put(("line", "$ " + " ".join(command)))
+        process = subprocess.Popen(command, cwd=str(self.project), env=env, stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+        assert process.stdout is not None
+        for line in process.stdout:
+            self.events.put(("line", line.rstrip()))
+        return process.wait()
 
-    def _poll(self) -> None:
+    def _build_worker(self) -> None:
+        assert self.project is not None
+        ok = True
+        try:
+            output = self._build_root()
+            output.mkdir(parents=True, exist_ok=True)
+            env = os.environ.copy()
+            if self.project_kind == "CMake":
+                steps = [
+                    ["cmake", "-S", str(self.project), "-B", str(output), "-DCMAKE_BUILD_TYPE=Release"],
+                    ["cmake", "--build", str(output), "--config", "Release", "--parallel"],
+                ]
+            else:
+                env["CARGO_TARGET_DIR"] = str(output / "target")
+                steps = [["cargo", "build", "--manifest-path", str(self.project / "Cargo.toml"), "--release"]]
+            for command in steps:
+                code = self._run_step(command, env)
+                if code != 0:
+                    self.events.put(("line", f"STEP FAILED  ·  exit code {code}"))
+                    ok = False
+                    break
+        except OSError as error:
+            self.events.put(("line", f"BUILD ERROR  ·  {error}"))
+            ok = False
+        self.events.put(("done", "BUILD SUCCEEDED" if ok else "BUILD FAILED"))
+
+    def _poll_events(self) -> None:
         try:
             while True:
                 kind, value = self.events.get_nowait()
                 if kind == "line":
-                    self._append(value)
-                elif kind == "done":
-                    self.busy = False
-                    self.status_var.set("BUILD SUCCEEDED  /  RECEIPT WRITTEN")
-                    self.release_status.configure(text="BUILD PASSED", fg=GREEN)
-                    self.build_button.configure(state="normal")
-                    self._append(value)
+                    self._append(value + "\n")
                 else:
                     self.busy = False
-                    self.status_var.set("BUILD FAILED  /  SEE EXECUTION CONSOLE")
-                    self.release_status.configure(text="BUILD FAILED", fg=RED)
-                    self.build_button.configure(state="normal")
-                    self._append("ERROR  " + value)
+                    self.build_button.configure(state="normal" if self.project else "disabled")
+                    self.status.configure(text=value)
+                    self._append("\n" + value + "\n")
         except queue.Empty:
             pass
-        self.after(100, self._poll)
-
-    def package_project(self) -> None:
-        if not self.project:
-            return
-        destination = filedialog.asksaveasfilename(parent=self, title="Create portable ZIP",
-            initialfile=f"{self.project.name}-portable.zip", defaultextension=".zip",
-            filetypes=[("ZIP archive", "*.zip")])
-        if not destination:
-            return
-        try:
-            from builder_upt.packaging import create_portable_zip
-            result = create_portable_zip(self.project.root, Path(destination))
-        except BuilderError as error:
-            messagebox.showerror("Packaging failed", str(error), parent=self)
-            return
-        self._append(f"\nPACKAGE CREATED  {result['path']}\nSHA-256  {result['sha256']}")
-        messagebox.showinfo("Portable package created", f"{result['path']}\n\nSHA-256: {result['sha256']}", parent=self)
+        self.after(100, self._poll_events)
 
 if __name__ == "__main__":
-    BuilderWorkbench().mainloop()
+    BuilderUPT().mainloop()
