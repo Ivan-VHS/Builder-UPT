@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import BuildError
+from .executor import hash_regular_file
 from .safety import validate_relative_artifact
 
 _RECEIPT_SCHEMA = "builder-upt.build-receipt.v1"
@@ -184,14 +185,13 @@ def verify_build_receipt(
             path = validate_relative_artifact(root, relative)
             if not path.is_file():
                 raise BuildError(f"Receipt artifact is missing: {relative}")
-            actual_size = path.stat().st_size
+            try:
+                actual_size, actual_digest = hash_regular_file(path)
+            except OSError as exc:
+                raise BuildError(f"Cannot safely hash receipt artifact {relative}: {exc}") from exc
             if actual_size != size:
                 raise BuildError(f"Receipt artifact size mismatch: {relative}")
-            actual_sha = hashlib.sha256()
-            with path.open("rb") as stream:
-                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                    actual_sha.update(chunk)
-            if actual_sha.hexdigest() != digest:
+            if actual_digest != digest:
                 raise BuildError(f"Receipt artifact SHA-256 mismatch: {relative}")
         verified_artifacts += 1
 
