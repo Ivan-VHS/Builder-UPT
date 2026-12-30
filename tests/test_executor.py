@@ -99,3 +99,172 @@ def test_streaming_build_logs_command_output(tmp_path):
     ))
     run_plan(plan, source, output=output, confirm=True, log=logged.append)
     assert "live-output" in logged
+
+
+
+def test_stale_expected_artifact_is_removed_before_step_execution(tmp_path):
+    source = tmp_path / "src"
+    source.mkdir()
+    output = tmp_path / "cache"
+    output.mkdir()
+    stale = output / "stale.bin"
+    stale.write_bytes(b"previous successful build")
+
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1",
+        "demo",
+        "test",
+        "verified",
+        (
+            BuildStep(
+                "noop",
+                (),
+                "python",
+                ("python", "-c", "print('no new artifact')"),
+                ("stale.bin",),
+            ),
+        ),
+    )
+    with pytest.raises(BuildError, match="missing from this run"):
+        run_plan(plan, source, output=output, confirm=True)
+    assert not stale.exists()
+
+
+def test_build_child_does_not_receive_ambient_credentials(tmp_path, monkeypatch):
+    source = tmp_path / "src"
+    source.mkdir()
+    output = tmp_path / "cache"
+    monkeypatch.setenv("GITHUB_TOKEN", "must-not-leak")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "must-not-leak-either")
+
+    code = (
+        "import os; "
+        "print('GITHUB_TOKEN=' + str('GITHUB_TOKEN' in os.environ)); "
+        "print('AWS_SECRET_ACCESS_KEY=' + str('AWS_SECRET_ACCESS_KEY' in os.environ))"
+    )
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1",
+        "demo",
+        "test",
+        "verified",
+        (BuildStep("environment", (), "python", ("python", "-c", code)),),
+    )
+    receipt = run_plan(plan, source, output=output, confirm=True)
+    tail = receipt["steps"][0]["output_tail"]
+    assert "GITHUB_TOKEN=False" in tail
+    assert "AWS_SECRET_ACCESS_KEY=False" in tail
+
+
+def test_same_output_directory_is_exclusively_locked(tmp_path):
+    import threading
+
+    source = tmp_path / "src"
+    source.mkdir()
+    output = tmp_path / "cache"
+    started = threading.Event()
+    result: list[object] = []
+
+    def log(line: str) -> None:
+        if line.startswith("[sleep] starting"):
+            started.set()
+
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1",
+        "demo",
+        "test",
+        "verified",
+        (BuildStep("sleep", (), "python", ("python", "-c", "import time; time.sleep(2)")),),
+    )
+
+    def first_build() -> None:
+        try:
+            result.append(run_plan(plan, source, output=output, confirm=True, log=log))
+        except Exception as error:
+            result.append(error)
+
+    worker = threading.Thread(target=first_build, daemon=True)
+    worker.start()
+    assert started.wait(timeout=4)
+
+    with pytest.raises(SafetyError, match="already locked"):
+        run_plan(plan, source, output=output, confirm=True)
+
+    worker.join(timeout=6)
+    assert not worker.is_alive()
+    assert len(result) == 1
+    assert isinstance(result[0], dict)
+    assert result[0]["status"] == "succeeded"
+
+
+def test_success_receipt_is_self_checksummed_and_verifiable(tmp_path):
+    from builder_upt.receipts import verify_build_receipt
+
+    source = tmp_path / "src"
+    source.mkdir()
+    output = tmp_path / "cache"
+    code = (
+        "from pathlib import Path; import sys; "
+        "Path(sys.argv[1]).write_bytes(b'verified bytes')"
+    )
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1",
+        "demo",
+        "test",
+        "verified",
+        (
+            BuildStep(
+                "build",
+                (),
+                "python",
+                ("python", "-c", code, "{output}/artifact.bin"),
+                ("artifact.bin",),
+            ),
+        ),
+    )
+    result = run_plan(plan, source, output=output, confirm=True)
+    assert len(result["plan_sha256"]) == 64
+    assert len(result["receipt_sha256"]) == 64
+    verified = verify_build_receipt(output / "builder-upt-receipt.json")
+    assert verified["valid"] is True
+    assert verified["status"] == "succeeded"
+    assert verified["artifacts_verified"] == 1
+
+    (output / "artifact.bin").write_bytes(b"tampered")
+    with pytest.raises(BuildError, match="SHA-256 mismatch"):
+        verify_build_receipt(output / "builder-upt-receipt.json")
+
+
+def test_invalid_plan_is_rejected_before_output_is_created(tmp_path):
+    source = tmp_path / "src"
+    source.mkdir()
+    output = tmp_path / "cache"
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1",
+        "demo",
+        "preview",
+        "experimental",
+        (BuildStep("noop", (), "python", ("python", "--version")),),
+    )
+    with pytest.raises(SafetyError, match="Experimental"):
+        run_plan(plan, source, output=output, confirm=True)
+    assert not output.exists()
+
+
+def test_log_callback_failure_does_not_orphan_the_build_process(tmp_path):
+    from builder_upt.executor import _run_streaming
+    from builder_upt.safety import clean_environment
+    import os
+    import sys
+
+    def broken_log(_line: str) -> None:
+        raise RuntimeError("closed UI")
+
+    result = _run_streaming(
+        [sys.executable, "-c", "print('done')"],
+        cwd=tmp_path,
+        env=clean_environment(os.environ.copy()),
+        timeout=5,
+        log=broken_log,
+    )
+    assert result["exit_code"] == 0
+    assert result["log_callback_errors"] >= 1
