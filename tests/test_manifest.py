@@ -1,3 +1,4 @@
+import copy
 import json
 import tomllib
 from pathlib import Path
@@ -143,3 +144,51 @@ def test_dependencies_must_be_declared_even_when_empty():
     del value["targets"][0]["steps"][0]["dependencies"]
     with pytest.raises(ManifestError, match="must declare dependencies"):
         validate_manifest(value)
+
+
+def test_duplicate_step_ids_rejected():
+    value = valid()
+    value["targets"][0]["steps"].append({
+        "step_id": "build",
+        "toolchain": "python",
+        "argv": ["python", "--version"],
+        "dependencies": [],
+    })
+    with pytest.raises(ManifestError, match="Step IDs must be non-empty and unique"):
+        validate_manifest(value)
+
+
+def test_duplicate_dependencies_are_rejected():
+    value = valid()
+    value["targets"][0]["steps"].append({
+        "step_id": "package",
+        "toolchain": "python",
+        "argv": ["python", "-m", "zipfile"],
+        "dependencies": ["build", "build"],
+    })
+    with pytest.raises(ManifestError, match="duplicate dependencies"):
+        validate_manifest(value)
+
+
+def test_forward_dependencies_remain_valid_and_are_ordered_by_planner():
+    from builder_upt.planner import build_plan
+
+    value = valid()
+    value["targets"][0]["steps"] = [
+        {
+            "step_id": "package",
+            "toolchain": "python",
+            "argv": ["python", "-m", "zipfile"],
+            "dependencies": ["build"],
+        },
+        {
+            "step_id": "build",
+            "toolchain": "cmake",
+            "argv": ["cmake", "--build", "."],
+            "dependencies": [],
+        },
+    ]
+    validate_manifest(value)
+    target = value["targets"][0]
+    plan = build_plan(value["project_id"], target, target["steps"])
+    assert [step.step_id for step in plan.ordered_steps] == ["build", "package"]
