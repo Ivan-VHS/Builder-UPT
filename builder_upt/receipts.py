@@ -11,11 +11,11 @@ from pathlib import Path
 from typing import Any
 
 from .errors import BuildError
-from .executor import hash_regular_file
+from .executor import MAX_BUILD_RECEIPT_BYTES, hash_regular_file
 from .safety import validate_relative_artifact
 
 _RECEIPT_SCHEMA = "builder-upt.build-receipt.v1"
-_MAX_RECEIPT_BYTES = 16 * 1024 * 1024
+_MAX_RECEIPT_BYTES = MAX_BUILD_RECEIPT_BYTES
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _VALID_STEP_STATES = {"success", "failed", "timeout", "launch_error"}
 
@@ -64,7 +64,7 @@ def _read_receipt_bytes(source: Path) -> bytes:
         if not stat.S_ISREG(metadata.st_mode):
             raise BuildError("Build receipt must be a regular file")
         if metadata.st_size > _MAX_RECEIPT_BYTES:
-            raise BuildError("Build receipt exceeds the 16 MiB size limit")
+            raise BuildError("Build receipt exceeds the configured size limit")
         chunks = bytearray()
         with os.fdopen(descriptor, "rb", closefd=True) as stream:
             descriptor = -1
