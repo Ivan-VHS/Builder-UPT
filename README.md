@@ -43,9 +43,9 @@ py -3 -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install .
-builder-upt                 # opens the unified desktop workbench
-python -m builder_upt        # same application entry point
-builder-upt gui              # explicit desktop launch
+builder-upt                         # opens the main desktop workbench
+builder-upt-gui                     # explicit GUI launcher
+python -m builder_upt               # module launcher
 builder-upt inspect ./path/to/project
 ```
 
@@ -69,7 +69,9 @@ Only then execute it:
 builder-upt build ./path/to/project --yes
 ```
 
-`--yes` is explicit consent to execute the commands in the reviewed manifest. The executor expands only `{project}` and `{output}` placeholders, runs without a shell, applies per-step timeouts, streams output, and writes `builder-upt-receipt.json` to the external cache. Failure receipts are written as well as success receipts. Declared output files are checked for existence and hashed after the build.
+See [UNIFIED-APPLICATION.md](docs/UNIFIED-APPLICATION.md) for the one-app module map and launcher contract.
+
+## 6. 🛡️ THREAT MODEL MATRIX
 
 The GUI follows the same contract: select a project, initialize or load the manifest, select a target, validate the plan, then confirm the build.
 

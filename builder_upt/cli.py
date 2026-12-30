@@ -32,13 +32,19 @@ def _load_plan(project_root: Path, target_id: str | None) -> tuple[dict[str, Any
     plan = build_plan(data["project_id"], chosen, _steps(chosen["steps"]))
     return data, plan
 
-def _cmd_init(args: argparse.Namespace) -> int:
-    root = Path(args.path).expanduser().resolve()
+def create_manifest(path: str | Path, *, force: bool = False) -> Path:
+    """Create the starter project manifest without executing any build steps."""
+    root = Path(path).expanduser().resolve()
     project = detect_project(root)
     destination = root / "builder-upt.json"
-    if destination.exists() and not args.force:
+    if destination.exists() and not force:
         raise BuilderError("builder-upt.json already exists; pass --force to replace it")
-    write_starter_manifest(project, destination, overwrite=args.force)
+    destination.write_text(json.dumps(template, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return destination
+
+
+def _cmd_init(args: argparse.Namespace) -> int:
+    destination = create_manifest(args.path, force=args.force)
     print(f"Created {destination}")
     print("Review every argv and target maturity before using `builder-upt build`.")
     return 0
@@ -177,15 +183,31 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_cmd_runtime)
     return parser
 
-def main(argv: list[str] | None = None) -> int:
-    parser = build_parser()
-    args = parser.parse_args(argv)
+def _launch_desktop() -> int:
+    """Start the canonical Tk workbench without changing the CLI contract."""
     try:
-        code = args.func(args)
+        from desktop.builder_upt import main as desktop_main
+    except ImportError as exc:
+        print(f"Builder-UPT desktop UI is unavailable: {exc}", file=sys.stderr)
+        return 2
+    return int(desktop_main())
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if not arguments or arguments[0] in {"ui", "gui"}:
+        if len(arguments) > 1:
+            build_parser().error("the UI launcher does not accept CLI subcommand arguments")
+        return _launch_desktop()
+
+    parser = build_parser()
+    args = parser.parse_args(arguments)
+    try:
+        return int(args.func(args))
     except BuilderError as exc:
         print(json.dumps({"error": exc.as_dict()}, ensure_ascii=False), file=sys.stderr)
-        code = 2
-    return code
+        return 2
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
