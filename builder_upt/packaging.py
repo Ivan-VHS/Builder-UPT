@@ -9,6 +9,7 @@ from typing import Any
 
 from .errors import PackageError
 from .executor import sha256_file
+from .native_artifacts import NativeArtifactError, inspect_native_artifact
 
 EXCLUDED_DIRS = {
     ".git", ".hg", ".svn", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
@@ -166,10 +167,22 @@ def create_portable_zip(source: Path, destination: Path, *, product_name: str | 
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name(target.name + ".tmp")
     manifest_files = []
+    native_libraries = []
+    for path in files:
+        try:
+            metadata = inspect_native_artifact(path)
+        except NativeArtifactError as exc:
+            raise PackageError(str(exc)) from exc
+        if metadata is not None:
+            native_libraries.append({
+                "path": path.relative_to(source_root).as_posix(),
+                **metadata,
+            })
     package_manifest = {
         "schema": "builder-upt.package-manifest.v1", "name": product_name or source_root.name,
         "version": version, "platform": platform, "architecture": arch,
         "created_at": datetime.now(timezone.utc).isoformat(), "files": manifest_files,
+        "native_libraries": native_libraries,
     }
     try:
         with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
