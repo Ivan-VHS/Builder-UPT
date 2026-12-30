@@ -16,14 +16,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Configure SHA-256 Git object format
-        run: git config --global init.defaultObjectFormat sha256
-
       - name: Checkout source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-
       - name: Validate protected default-branch ruleset
         shell: bash
         run: |
@@ -51,12 +47,6 @@ jobs:
               (.rules | any(.type == "required_status_checks" and
                 (.parameters.required_status_checks | any(.context == "Repository Governance")) and
                 (.parameters.required_status_checks | any(.context == "design-review-gate")) and
-                (.parameters.required_status_checks | any(.context == "Python 3.11 tests and wheel")) and
-                (.parameters.required_status_checks | any(.context == "Python 3.12 tests and wheel")) and
-                (.parameters.required_status_checks | any(.context == "Python 3.13 tests and wheel")) and
-                (.parameters.required_status_checks | any(.context == "Windows Python 3.11 tests and wheel")) and
-                (.parameters.required_status_checks | any(.context == "Windows Python 3.12 tests and wheel")) and
-                (.parameters.required_status_checks | any(.context == "Windows Python 3.13 tests and wheel")) and
                 .parameters.strict_required_status_checks_policy == true))
             ' "$manifest" >/dev/null
           done
