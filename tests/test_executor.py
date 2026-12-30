@@ -308,3 +308,18 @@ def test_executor_rejects_excessive_artifact_declarations_before_output_creation
     with pytest.raises(SafetyError, match="20,000-artifact"):
         run_plan(plan, source, output=output, confirm=True)
     assert not output.exists()
+
+
+
+def test_default_cache_paths_are_isolated_per_target(tmp_path):
+    from builder_upt.executor import project_cache_path
+
+    project = tmp_path / "same-project"
+    project.mkdir()
+    linux = project_cache_path(project, "linux-x64")
+    windows = project_cache_path(project, "windows-x64")
+    same = project_cache_path(project, "linux-x64")
+
+    assert linux != windows
+    assert linux == same
+    assert linux.parent == windows.parent
