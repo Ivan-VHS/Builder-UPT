@@ -48,9 +48,12 @@ class BuilderWorkbench(tk.Tk):
         self.manifest = None
         self.plan = None
         self.busy = False
-        self.events: queue.Queue[tuple[str, str]] = queue.Queue()
+        self.cancel_event = threading.Event()
+        self.receipt: dict[str, object] | None = None
+        self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._style()
         self._layout()
+        self._set_pipeline("INSPECT")
         self._create_menu()
         self._refresh_toolchains()
         self.after(100, self._poll)
@@ -59,6 +62,7 @@ class BuilderWorkbench(tk.Tk):
         self.bind("<Control-Shift-i>", lambda _event: self.inspect_project())
         self.bind("<Control-Shift-m>", lambda _event: self.initialize_manifest())
         self.bind("<Control-Shift-d>", lambda _event: self.run_doctor())
+        self.bind("<Configure>", self._handle_resize)
 
     def _style(self) -> None:
         if apply_sovereign_theme is not None:
@@ -103,6 +107,23 @@ class BuilderWorkbench(tk.Tk):
         status = tk.Label(shell, textvariable=self.status_var, bg="#11161A", fg=ACCENT, anchor="w", padx=12, pady=8,
                           font=("Consolas", 9))
         status.pack(fill="x", pady=(0, 9))
+
+        pipeline = tk.Frame(shell, bg=BG)
+        pipeline.pack(fill="x", pady=(0, 12))
+        self.pipeline_labels: dict[str, tk.Label] = {}
+        for stage in ("INSPECT", "PLAN", "REVIEW", "BUILD", "VERIFY", "PACKAGE"):
+            label = tk.Label(
+                pipeline,
+                text=stage,
+                bg=PANEL_HI,
+                fg=MUTED,
+                padx=8,
+                pady=7,
+                font=("Consolas", 8),
+                anchor="center",
+            )
+            label.pack(side="left", fill="x", expand=True, padx=(0, 4))
+            self.pipeline_labels[stage] = label
 
         # One visible function rail exposes every supported Builder-UPT operation.
         module_rail = tk.Frame(shell, bg=BG)
@@ -155,6 +176,11 @@ class BuilderWorkbench(tk.Tk):
         self.plan_button.pack(fill="x", pady=(10, 6))
         self.build_button = ttk.Button(source, text="CONFIRM + BUILD  →", style="Accent.TButton", command=self.start_build, state="disabled")
         self.build_button.pack(fill="x")
+        self.cancel_button = ttk.Button(
+            source, text="CANCEL BUILD", style="Quiet.TButton",
+            command=self.cancel_build, state="disabled"
+        )
+        self.cancel_button.pack(fill="x", pady=(6, 0))
         self.package_button = ttk.Button(source, text="CREATE PORTABLE ZIP", style="Quiet.TButton", command=self.package_project, state="disabled")
         self.package_button.pack(fill="x", pady=(7, 0))
         tk.Label(source, text="Source tree stays untouched. Build output is isolated in the user's cache directory.",
@@ -168,7 +194,40 @@ class BuilderWorkbench(tk.Tk):
             self.matrix.column(key, width=width, anchor="w")
         self.matrix.pack(fill="x")
 
-        log_panel = self._card(centre, "03  /  EXECUTION CONSOLE")
+        steps_panel = self._card(centre, "03  /  STEP GRAPH · DECLARED EXECUTION ORDER")
+        steps_panel.pack(fill="x", pady=(0, 12))
+        self.steps = ttk.Treeview(
+            steps_panel,
+            columns=("step", "dependencies", "toolchain", "timeout"),
+            show="headings",
+            height=4,
+        )
+        for key, title, width in (
+            ("step", "STEP", 130),
+            ("dependencies", "DEPENDS ON", 150),
+            ("toolchain", "TOOLCHAIN", 105),
+            ("timeout", "TIMEOUT", 85),
+        ):
+            self.steps.heading(key, text=title)
+            self.steps.column(key, width=width, anchor="w", stretch=True)
+        self.steps.pack(fill="x")
+        self.steps.bind("<<TreeviewSelect>>", self._show_step_details)
+        self.step_details = tk.Text(
+            steps_panel,
+            bg="#0B0E11",
+            fg=TEXT,
+            insertbackground=ACCENT,
+            relief="flat",
+            font=("Consolas", 8),
+            height=5,
+            wrap="word",
+            padx=9,
+            pady=8,
+            state="disabled",
+        )
+        self.step_details.pack(fill="x", pady=(8, 0))
+
+        log_panel = self._card(centre, "04  /  EXECUTION CONSOLE")
         log_panel.pack(fill="both", expand=True)
         self.log = tk.Text(log_panel, bg="#080A0C", fg="#D9E0E5", insertbackground=ACCENT, relief="flat",
                            font=("Cascadia Mono", 9), padx=13, pady=12, wrap="word", height=18,
@@ -185,14 +244,163 @@ class BuilderWorkbench(tk.Tk):
         self.target_var = tk.StringVar(value="Detected target")
         tk.Label(detail, textvariable=self.target_var, bg=PANEL, fg=TEXT, font=("Segoe UI Semibold", 11),
                  wraplength=200, justify="left").pack(anchor="w", pady=(13, 5))
+        tk.Label(detail, text="TARGET PROFILE", bg=PANEL, fg=MUTED,
+                 font=("Consolas", 8)).pack(anchor="w", pady=(7, 3))
+        self.target_select_var = tk.StringVar(value="")
+        self.target_selector = ttk.Combobox(
+            detail, textvariable=self.target_select_var, state="readonly", width=22
+        )
+        self.target_selector.pack(fill="x")
+        self.target_selector.bind("<<ComboboxSelected>>", self._target_changed)
         tk.Label(detail, text="PLAN ONLY until you explicitly confirm. No remote execution, no hidden shell, no source rewriting.",
                  bg=PANEL, fg=MUTED, font=("Segoe UI", 8), wraplength=205, justify="left").pack(anchor="w")
         ttk.Button(detail, text="REFRESH TOOLCHAINS", style="Quiet.TButton", command=self._refresh_toolchains).pack(fill="x", pady=(14, 0))
 
-        about = self._card(right, "05  /  SUPPORTED INPUTS")
+        safety = self._card(right, "06  /  SAFETY SUMMARY")
+        safety.pack(fill="x", pady=(0, 12))
+        self.safety_text = tk.Label(
+            safety,
+            text="Shell: blocked by default\nConfirmation: required\nOutput: external user cache\nTimeout: per-step manifest value",
+            bg=PANEL,
+            fg=MUTED,
+            font=("Consolas", 8),
+            justify="left",
+            anchor="w",
+            wraplength=205,
+        )
+        self.safety_text.pack(fill="x")
+
+        artifacts = self._card(right, "07  /  ARTIFACT INSPECTOR")
+        artifacts.pack(fill="x", pady=(0, 12))
+        self.artifact_text = tk.Text(
+            artifacts,
+            bg="#0B0E11",
+            fg=TEXT,
+            relief="flat",
+            font=("Consolas", 7),
+            height=8,
+            wrap="word",
+            padx=8,
+            pady=8,
+            state="disabled",
+        )
+        self.artifact_text.pack(fill="x")
+
+        about = self._card(right, "08  /  SUPPORTED INPUTS")
         about.pack(fill="x")
         tk.Label(about, text="CMake · Cargo · .NET · Go\nPython · Node · Java · Make\n\nNative desktop / CLI\nPortable ZIP + SHA-256", bg=PANEL,
                  fg=MUTED, font=("Segoe UI", 9), justify="left").pack(anchor="w")
+
+    def _set_pipeline(self, active: str, completed: set[str] | None = None) -> None:
+        """Render the real workbench stage without implying unverified progress."""
+        completed = completed or set()
+        for stage, label in self.pipeline_labels.items():
+            if stage in completed:
+                label.configure(text=f"✓ {stage}", bg="#1D3529", fg=GREEN)
+            elif stage == active:
+                label.configure(text=f"● {stage}", bg=ACCENT, fg="#101214")
+            else:
+                label.configure(text=stage, bg=PANEL_HI, fg=MUTED)
+
+    def _handle_resize(self, event: tk.Event) -> None:
+        if event.widget is not self:
+            return
+        width = max(180, min(290, int(event.width * 0.22)))
+        if hasattr(self, "project_title"):
+            self.project_title.configure(wraplength=width)
+            self.project_path.configure(wraplength=width)
+
+    def _refresh_target_choices(self) -> None:
+        if not self.project:
+            self.target_selector.configure(values=())
+            self.target_select_var.set("")
+            return
+        manifest_path = self.project.root / "builder-upt.json"
+        if not manifest_path.is_file():
+            self.manifest = None
+            self.target_selector.configure(values=())
+            self.target_select_var.set("")
+            return
+        try:
+            self.manifest = load_manifest(manifest_path)
+        except BuilderError as error:
+            self.manifest = None
+            self.target_selector.configure(values=())
+            self.target_select_var.set("")
+            self._append(f"Manifest needs attention: {error}")
+            return
+        target_ids = [target["target_id"] for target in self.manifest["targets"]]
+        self.target_selector.configure(values=target_ids)
+        if self.target_select_var.get() not in target_ids:
+            self.target_select_var.set(target_ids[0] if target_ids else "")
+
+    def _target_changed(self, _event: tk.Event | None = None) -> None:
+        self.plan = None
+        self.build_button.configure(state="disabled")
+        self._clear_steps()
+        if self.project:
+            self.prepare_build()
+
+    def _clear_steps(self) -> None:
+        for item in self.steps.get_children():
+            self.steps.delete(item)
+        self.step_details.configure(state="normal")
+        self.step_details.delete("1.0", "end")
+        self.step_details.insert("1.0", "Select a step to inspect its exact argv, dependencies, timeout and expected outputs.")
+        self.step_details.configure(state="disabled")
+
+    def _show_step_details(self, _event: tk.Event | None = None) -> None:
+        if not self.plan:
+            return
+        selection = self.steps.selection()
+        if not selection:
+            return
+        selected_id = selection[0]
+        step = next((item for item in self.plan.ordered_steps if item.step_id == selected_id), None)
+        if step is None:
+            return
+        output = safe_output_root(default_cache_root(), self.project.root) if self.project else None
+        lines = [
+            f"STEP: {step.step_id}",
+            f"DEPENDENCIES: {', '.join(step.dependencies) or '(none)'}",
+            f"TOOLCHAIN: {step.toolchain}",
+            f"TIMEOUT: {step.timeout_seconds}s",
+            f"WORKING DIRECTORY: {self.project.root if self.project else '—'}",
+            f"OUTPUT DIRECTORY: {output or '—'}",
+            "ARGV (each item is passed as a separate argument):",
+        ]
+        lines.extend(f"  [{index}] {json.dumps(argument, ensure_ascii=False)}"
+                     for index, argument in enumerate(step.argv))
+        lines.append(f"EXPECTED OUTPUTS: {', '.join(step.expected_artifacts) or '(none declared)'}")
+        self.step_details.configure(state="normal")
+        self.step_details.delete("1.0", "end")
+        self.step_details.insert("1.0", "\n".join(lines))
+        self.step_details.configure(state="disabled")
+
+    def _populate_artifacts(self, receipt: dict[str, object]) -> None:
+        self.artifact_text.configure(state="normal")
+        self.artifact_text.delete("1.0", "end")
+        artifacts = receipt.get("artifacts", [])
+        if not artifacts:
+            self.artifact_text.insert("1.0", "No expected artifacts were declared.\nA successful process exit is not artifact verification.")
+        else:
+            for item in artifacts:
+                self.artifact_text.insert(
+                    "end",
+                    f"{item.get('status', 'unknown').upper()} · {item.get('artifact_id', '')}\n"
+                    f"PATH  {item.get('path', '')}\n"
+                    f"SIZE  {item.get('size', 0)} bytes\n"
+                    f"SHA256 {item.get('digest', '')}\n\n",
+                )
+        self.artifact_text.configure(state="disabled")
+
+    def cancel_build(self) -> None:
+        if not self.busy:
+            return
+        self.cancel_event.set()
+        self.cancel_button.configure(state="disabled")
+        self.status_var.set("CANCELLATION REQUESTED  /  STOPPING PROCESS TREE")
+        self.release_status.configure(text="CANCELLING", fg=ACCENT)
 
     def _create_menu(self) -> None:
         """Expose the application's complete command surface from one menu bar."""
