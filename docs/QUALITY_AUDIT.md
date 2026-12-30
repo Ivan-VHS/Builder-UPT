@@ -22,7 +22,7 @@ This report records implementation changes made against the current 1.1.0 codeba
 - Package creation hashes the bytes while streaming them into the ZIP, rejects unsafe/colliding/special entries and applies file-count/size/ratio limits.
 - The temporary ZIP is fully re-opened and verified before atomic replacement.
 - Recursive `SHA256SUMS.txt` writing and verification are implemented; exact directory inventory and file contents are checked.
-- A reproducible packaging mode normalizes ZIP timestamps and omits the creation-time field.
+- A reproducible packaging mode normalizes ZIP timestamps and file permissions and omits the creation-time field. Default project output caches are isolated per target.
 - The stale process-tree test was moved from the removed `_run_step` API to the current streaming executor.
 - The CLI now exposes independent verification entry points for build receipts, portable ZIP archives and checksum trees.
 
