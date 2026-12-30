@@ -122,7 +122,7 @@ def build_plan(
         ordered_steps.append(
             BuildStep(
                 step_id=step_id,
-                dependencies=dependencies_by_id[step_id],
+                dependencies=tuple(raw.get("dependencies", [])),
                 toolchain=toolchain,
                 argv=tuple(argv),
                 expected_artifacts=tuple(expected_artifacts),
