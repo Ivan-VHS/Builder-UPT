@@ -25,3 +25,8 @@ Follow the operation's lifecycle: discovery → manifest validation → dependen
 ## Shared editorial contract
 
 Use the [Ivan-VHS Unified Documentation and Semantics Standard v1.3](https://github.com/Ivan-VHS/DAK/blob/docs/standalone-visual-documentation-v1/docs/UNIFIED_DOCUMENTATION_STANDARD.md) together with the [Builder-UPT documentation profile](DOCUMENTATION_PROFILE_V1.md). Update this index when a major topic hub is added, moved or retired.
+
+
+## Executable contracts
+
+- [Manifest and build-graph validation v1](MANIFEST_AND_BUILD_GRAPH_V1.md) — strict manifest validation, dependency graph checks, stable planning and the no-execution boundary.
