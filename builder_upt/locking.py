@@ -30,6 +30,7 @@ def exclusive_file_lock(path: Path) -> Iterator[None]:
     flags = os.O_RDWR | os.O_CREAT
     flags |= getattr(os, "O_BINARY", 0)
     flags |= getattr(os, "O_NOFOLLOW", 0)
+    descriptor: int | None = None
     try:
         descriptor = os.open(path, flags, 0o600)
         descriptor_info = os.fstat(descriptor)
@@ -39,10 +40,16 @@ def exclusive_file_lock(path: Path) -> Iterator[None]:
             or (descriptor_info.st_dev, descriptor_info.st_ino)
             != (path_info.st_dev, path_info.st_ino)
         ):
-            os.close(descriptor)
             raise SafetyError(f"Build lock path changed while opening: {path}")
         stream = os.fdopen(descriptor, "r+b")
+        descriptor = None
+    except SafetyError:
+        if descriptor is not None:
+            os.close(descriptor)
+        raise
     except OSError as exc:
+        if descriptor is not None:
+            os.close(descriptor)
         raise SafetyError(f"Cannot safely open build lock file: {path}") from exc
 
     locked = False
