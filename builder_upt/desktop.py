@@ -115,6 +115,7 @@ class BuilderWorkbench(tk.Tk):
             ("BUILD", self.start_build),
             ("PACKAGE", self.package_project),
             ("DOCTOR", self.run_doctor),
+            ("RUNTIME POLICY", self.show_runtime_policy),
             ("TOOLCHAINS", self._refresh_toolchains),
         )
         for label, callback in module_actions:
@@ -215,8 +216,89 @@ class BuilderWorkbench(tk.Tk):
                              activebackground=PANEL_HI, activeforeground=ACCENT)
         tools_menu.add_command(label="Toolchain inventory", command=self._refresh_toolchains)
         tools_menu.add_command(label="Run host diagnostics", command=self.run_doctor)
+        tools_menu.add_separator()
+        tools_menu.add_command(label="Runtime policy calculator…", command=self.show_runtime_policy)
         menu.add_cascade(label="Tools", menu=tools_menu)
         self.configure(menu=menu)
+
+    def show_runtime_policy(self) -> None:
+        """Expose the CLI's bounded runtime policy calculator through the native UI."""
+        dialog = tk.Toplevel(self)
+        dialog.title("Builder-UPT · Runtime Policy")
+        dialog.transient(self)
+        dialog.resizable(False, False)
+        dialog.configure(bg=BG)
+        dialog.columnconfigure(1, weight=1)
+
+        ttk.Label(
+            dialog,
+            text="RUNTIME POLICY / EXPLICIT HOST SNAPSHOT",
+            foreground=ACCENT,
+            font=("Segoe UI Semibold", 10),
+        ).grid(row=0, column=0, columnspan=2, sticky="w", padx=16, pady=(16, 6))
+        ttk.Label(
+            dialog,
+            text=("Введите измеренные или тестовые значения. Это вычисление политики, "
+                  "оно не запускает сборку и не меняет scheduler/priority системы."),
+            wraplength=520,
+            style="Muted.TLabel",
+        ).grid(row=1, column=0, columnspan=2, sticky="w", padx=16, pady=(0, 12))
+
+        fields = (
+            ("cpu_percent", "CPU load (%)", "0"),
+            ("memory_percent", "Memory load (%)", "0"),
+            ("io_wait_percent", "I/O wait (%)", "0"),
+            ("queue_depth", "Queue depth", "0"),
+            ("cpu_count", "Available CPU count (optional)", ""),
+            ("limit", "Worker limit (optional)", ""),
+            ("retry_attempt", "Retry attempt", "1"),
+        )
+        variables: dict[str, tk.StringVar] = {}
+        for row, (key, label, initial) in enumerate(fields, start=2):
+            ttk.Label(dialog, text=label).grid(
+                row=row, column=0, sticky="w", padx=(16, 12), pady=5)
+            variable = tk.StringVar(value=initial)
+            variables[key] = variable
+            ttk.Entry(dialog, textvariable=variable, width=24).grid(
+                row=row, column=1, sticky="ew", padx=(0, 16), pady=5)
+
+        result = {"submitted": False}
+
+        def calculate() -> None:
+            arguments = ["runtime"]
+            try:
+                for key in ("cpu_percent", "memory_percent", "io_wait_percent",
+                            "queue_depth", "retry_attempt"):
+                    value = variables[key].get().strip()
+                    if not value:
+                        raise ValueError(f"{key} is required")
+                    number = float(value) if key.endswith("_percent") else int(value)
+                    if number < 0:
+                        raise ValueError(f"{key} cannot be negative")
+                    arguments.extend([f"--{key.replace('_', '-')}", str(number)])
+                for key in ("cpu_count", "limit"):
+                    value = variables[key].get().strip()
+                    if value:
+                        number = int(value)
+                        if number < 1:
+                            raise ValueError(f"{key} must be at least 1")
+                        arguments.extend([f"--{key.replace('_', '-')}", str(number)])
+            except ValueError as exc:
+                messagebox.showerror("Invalid runtime snapshot", str(exc), parent=dialog)
+                return
+
+            result["submitted"] = True
+            dialog.destroy()
+            self._run_cli_action(arguments, "Runtime policy")
+
+        buttons = ttk.Frame(dialog)
+        buttons.grid(row=len(fields) + 2, column=0, columnspan=2,
+                     sticky="e", padx=16, pady=16)
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="right")
+        ttk.Button(buttons, text="Calculate", style="Accent.TButton",
+                   command=calculate).pack(side="right", padx=(0, 8))
+        dialog.grab_set()
+        dialog.wait_window()
 
     def _run_cli_action(self, arguments: list[str], heading: str) -> int:
         """Run a canonical read-only/init CLI action and capture its report in the GUI."""
