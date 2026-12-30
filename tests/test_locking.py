@@ -32,11 +32,6 @@ class ExclusiveFileLockTests(unittest.TestCase):
                 self.assertTrue(path.is_file())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
-
     @unittest.skipUnless(hasattr(os, "O_NOFOLLOW") or os.name == "nt", "platform has no symlink support")
     def test_symlink_lock_path_is_rejected(self) -> None:
         import tempfile
@@ -52,5 +47,10 @@ if __name__ == "__main__":
             with self.assertRaisesRegex(SafetyError, "symbolic link"):
                 with exclusive_file_lock(link):
                     self.fail("a symlink lock target must not be opened")
+
+
+if __name__ == "__main__":
+    unittest.main()
+
 
 
