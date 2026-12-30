@@ -1,5 +1,16 @@
 # Validation report — 2026-12-28 · Builder-UPT 1.1.0
 
+## Follow-up changes — 2026-12-30
+
+The following code and regression tests were committed after this report's original Linux validation:
+
+- Exclusive output-cache locking and a same-cache concurrent-build regression test.
+- Process-tree tests updated to the current streaming executor API.
+- Reproducible ZIP metadata and recursive checksum verification tests.
+- Exact package inventory, size and SHA-256 verification.
+
+**Status:** GitHub Actions was triggered for the new revision, but its result had not completed when this report was updated. The original 38-pass result below belongs to the 2026-12-28 revision and must not be read as evidence for these follow-up changes.
+
 Environment: Python 3.13.5, Linux x86_64, CMake 3.31.6, GNU C++ 14.2.0, Tk under Xvfb. Cargo was not available.
 
 - `python -m compileall -q builder_upt desktop packaging`: passed.
