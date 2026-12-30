@@ -14,13 +14,13 @@ authors = [{name = "Builder-UPT contributors"}]
 dependencies = []
 
 [project.optional-dependencies]
-test = ["pytest>=8"]
-freeze = ["pyinstaller>=6.0"]
 test = ["pytest>=8.0"]
+freeze = ["pyinstaller>=6.0"]
 
 [project.scripts]
-builder-upt = "builder_upt.cli:main"
+builder-upt = "builder_upt.application:main"
 builder-upt-gui = "desktop.builder_upt:main"
+builder-upt-cli = "builder_upt.cli:main"
 
 [tool.setuptools]
 packages = ["builder_upt", "desktop"]
