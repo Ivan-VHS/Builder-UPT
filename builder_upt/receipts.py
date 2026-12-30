@@ -91,7 +91,8 @@ def verify_build_receipt(
 
     if not isinstance(receipt, dict) or receipt.get("schema") != _RECEIPT_SCHEMA:
         raise BuildError("Unsupported or malformed build receipt")
-    if receipt.get("status") not in {"succeeded", "failed"}:
+    receipt_status = receipt.get("status")
+    if not isinstance(receipt_status, str) or receipt_status not in {"succeeded", "failed"}:
         raise BuildError("Build receipt has an unsupported status")
 
     run_id = receipt.get("run_id")
@@ -141,11 +142,11 @@ def verify_build_receipt(
         status = step.get("status")
         if not isinstance(step_id, str) or not step_id or step_id in seen_steps:
             raise BuildError("Build receipt contains a missing or duplicate step ID")
-        if status not in _VALID_STEP_STATES:
+        if not isinstance(status, str) or status not in _VALID_STEP_STATES:
             raise BuildError(f"Build receipt has an invalid status for step {step_id}")
         seen_steps.add(step_id)
 
-    if receipt["status"] == "succeeded" and (
+    if receipt_status == "succeeded" and (
         not steps or any(step.get("status") != "success" for step in steps)
     ):
         raise BuildError("Successful receipt contains a non-successful build step")
@@ -194,14 +195,14 @@ def verify_build_receipt(
                 raise BuildError(f"Receipt artifact SHA-256 mismatch: {relative}")
         verified_artifacts += 1
 
-    if receipt["status"] == "succeeded" and not artifacts and any(
+    if receipt_status == "succeeded" and not artifacts and any(
         item.get("status") != "success" for item in steps
     ):
         raise BuildError("Build receipt is internally inconsistent")
 
     return {
         "valid": True,
-        "status": receipt["status"],
+        "status": receipt_status,
         "run_id": run_id,
         "plan_sha256": plan_sha,
         "receipt_sha256": actual_digest,
