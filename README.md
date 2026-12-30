@@ -39,7 +39,7 @@ python -m pip install -e .
 
 ```powershell
 py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install .
 builder-upt --version
@@ -167,7 +167,8 @@ python -m pip install -e ".[freeze]" pytest
 On Windows x64, install Inno Setup 6 or 7 and run:
 
 ```powershell
-.\packaging\build_windows_exe.ps1
+python -m pip install -e ".[freeze]" pytest
+.\\packaging\\build_windows_exe.ps1
 ```
 
 Outputs:
@@ -221,6 +222,10 @@ builder_upt/       Core package: discovery, manifest, planner, execution, packag
  docs/              Architecture, reconstruction, validation, release checklist
  .github/           CI, native release workflow, issue/PR templates
 ```
+
+## Workbench experience
+
+[Build Workbench Experience v1](docs/BUILD_WORKBENCH_EXPERIENCE_V1.md) — project-first layout, inspect/plan/review/build/verify/package flow, execution feedback and artifact-verification copy.
 
 ## License
 
