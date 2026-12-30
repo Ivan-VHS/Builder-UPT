@@ -601,10 +601,10 @@ class BuilderWorkbench(tk.Tk):
             self.matrix.insert("", "end", values=(tool.name, status, tool.executable or "—"))
 
     def open_project(self) -> None:
-        selected = filedialog.askdirectory(title="Select project folder")
         if self.busy:
             messagebox.showwarning("Build running", "Wait for or cancel the active build before switching projects.", parent=self)
             return
+        selected = filedialog.askdirectory(title="Select project folder")
         if not selected:
             return
         try:
@@ -739,7 +739,7 @@ class BuilderWorkbench(tk.Tk):
                 elif kind == "done":
                     self.busy = False
                     self.cancel_button.configure(state="disabled")
-                    self.target_selector.configure(state="readonly" if self.target_selector.cget("values") else "disabled")
+                    self.target_selector.configure(state="readonly" if self.target_select_var.get() else "disabled")
                     self.build_button.configure(state="normal")
                     self.receipt = value
                     self._populate_artifacts(value)
@@ -782,6 +782,9 @@ class BuilderWorkbench(tk.Tk):
         self.after(100, self._poll)
 
     def package_project(self) -> None:
+        if self.busy:
+            messagebox.showwarning("Build running", "Wait for or cancel the active build before packaging.", parent=self)
+            return
         if not self.project:
             return
         destination = filedialog.asksaveasfilename(parent=self, title="Create portable ZIP",
@@ -816,8 +819,11 @@ class BuilderWorkbench(tk.Tk):
         completed = {"INSPECT"}
         if self.plan:
             completed.update({"PLAN", "REVIEW"})
-        if self.receipt and self.receipt.get("status") == "succeeded" and self.receipt.get("artifacts"):
-            completed.update({"BUILD", "VERIFY"})
+        if self.receipt and self.receipt.get("status") == "succeeded":
+            completed.add("BUILD")
+            artifacts = self.receipt.get("artifacts", [])
+            if artifacts and all(item.get("status") == "verified" for item in artifacts):
+                completed.add("VERIFY")
         completed.add("PACKAGE")
         self._set_pipeline("PACKAGE", completed)
         self._append(
