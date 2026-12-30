@@ -323,3 +323,30 @@ def test_default_cache_paths_are_isolated_per_target(tmp_path):
     assert linux != windows
     assert linux == same
     assert linux.parent == windows.parent
+
+
+
+def test_hash_regular_file_returns_size_and_digest_from_one_descriptor(tmp_path):
+    import hashlib
+    from builder_upt.executor import hash_regular_file
+
+    payload = b"same-open-file"
+    source = tmp_path / "artifact.bin"
+    source.write_bytes(payload)
+    size, digest = hash_regular_file(source)
+    assert size == len(payload)
+    assert digest == hashlib.sha256(payload).hexdigest()
+
+
+def test_hash_regular_file_rejects_symlink_inputs(tmp_path):
+    from builder_upt.executor import hash_regular_file
+
+    target = tmp_path / "real.bin"
+    target.write_bytes(b"real")
+    link = tmp_path / "linked.bin"
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable")
+    with pytest.raises(OSError, match="symbolic link"):
+        hash_regular_file(link)
