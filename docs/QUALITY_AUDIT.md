@@ -12,7 +12,7 @@ This report records implementation changes made against the current 1.1.0 codeba
 - Planning uses stable heap-prioritized Kahn ordering in O((V+E) log V) rather than repeatedly scanning every pending node; it emits a canonical SHA-256 fingerprint.
 - The self-build manifest and expected wheel path are aligned with the package version 1.1.0.
 - Build execution uses the output file lock that had previously been imported but unused.
-- Build children receive a small host/toolchain environment allowlist instead of the full ambient user environment. Common credentials and arbitrary language injection variables are not inherited by default.
+- Build children receive a small host/toolchain environment allowlist instead of the full ambient user environment. Common secret-bearing environment variables and arbitrary language injection variables are not inherited by default. This is not filesystem isolation: HOME/profile directories and repository-local configuration can still expose credential files to a child running as the current user.
 - All planned commands and output paths are validated before the first process is launched.
 - Prior declared outputs are cleared before their producing step. A successful command can no longer cause a previous run's stale file to be accepted as a fresh artifact.
 - Output paths reject symlinks in existing path segments; output roots and lock files reject symlink substitution.
