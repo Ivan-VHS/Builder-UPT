@@ -572,5 +572,11 @@ def main() -> None:
     BuilderWorkbench().mainloop()
 
 
+def main() -> int:
+    """Launch the installed Builder-UPT desktop workbench."""
+    BuilderWorkbench().mainloop()
+    return 0
+
+
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

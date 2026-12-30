@@ -22,11 +22,12 @@ test = ["pytest>=8.0"]
 builder-upt = "builder_upt.cli:main"
 builder-upt-gui = "desktop.builder_upt:main"
 
+[project.gui-scripts]
+builder-upt-studio = "desktop.builder_upt:main"
+
 [tool.setuptools]
 packages = ["builder_upt", "desktop"]
-
-[tool.setuptools.package-data]
-builder_upt = ["py.typed"]
+include-package-data = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

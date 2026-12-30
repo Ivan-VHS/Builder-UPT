@@ -1,1 +1,1 @@
-"""Native Tk desktop application for Builder-UPT."""
+"""Builder-UPT desktop application package."""
