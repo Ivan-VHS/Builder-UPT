@@ -38,11 +38,4 @@ The implementation and regression tests are committed. Their new GitHub Actions 
 - [ ] Run PyInstaller/Inno Setup on a clean Windows host before claiming a verified EXE/installer.
 - [ ] Add per-repository build profiles only from each repository's documented commands and expected artifacts.
 
-
-- [ ] Test timeout/cancellation behavior for child-process trees on Windows and POSIX.
-- [ ] Add cache-lock and concurrent-build tests.
-- [ ] Verify archive reproducibility and exact declared-output receipts.
-- [ ] Run PyInstaller/Inno Setup on a clean Windows host before claiming a verified EXE/installer.
-- [ ] Add per-repository build profiles only from each repository's documented commands and expected artifacts.
-
 Builder-UPT remains an orchestrator, not a compiler. A planned command is not authorization to execute it.
