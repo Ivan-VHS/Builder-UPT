@@ -1,5 +1,8 @@
 # Builder-UPT 1.1.0
 
+> **Shared style canon:** [Ivan-VHS / Infernal Systems](IVAN_VHS_STYLE_MANIFESTO.md) · [AI context](SYSTEM_CONTEXT.prompt)
+
+
 > A local Python tool for detecting project toolchains, describing build steps in a manifest, reviewing an execution plan and creating portable release archives.
 
 Builder-UPT is a native desktop and command-line build orchestrator. It discovers common project types, inventories installed toolchains, validates a declarative dependency graph, runs reviewed local commands, records execution receipts, verifies declared artifacts by SHA-256, and creates portable ZIP distributions.
