@@ -291,3 +291,12 @@ def test_manifest_schema_patterns_match_runtime_identifiers():
     assert step["toolchain"]["pattern"] == "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
     assert step["argv"]["maxItems"] == 256
     assert step["expected_artifacts"]["maxItems"] == 256
+
+
+
+@pytest.mark.parametrize("artifact", ["CON.txt", "folder/NUL", "COM1.log", "LPT9.data", "trailing.", "trailing "])
+def test_manifest_rejects_windows_reserved_and_noncanonical_names(artifact):
+    value = valid()
+    value["targets"][0]["steps"][0]["expected_artifacts"] = [artifact]
+    with pytest.raises(ManifestError, match="Windows-reserved|non-canonical"):
+        validate_manifest(value)
