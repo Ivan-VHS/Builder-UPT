@@ -79,3 +79,33 @@ def test_portable_package_rejects_invalid_dll_payload(tmp_path):
     (source / "plugin.dll").write_bytes(bytes(64))
     with pytest.raises(PackageError, match="DOS MZ"):
         create_portable_zip(source, tmp_path / "release" / "app.zip")
+
+
+def test_native_artifact_requires_shared_object_file_type(tmp_path):
+    import pytest
+    from builder_upt.native_artifacts import NativeArtifactError, inspect_native_artifact
+
+    elf = bytearray(20)
+    elf[:4] = b"\\x7fELF"
+    elf[4] = 2
+    elf[5] = 1
+    elf[16:18] = (2).to_bytes(2, "little")  # ET_EXEC, not ET_DYN
+    elf[18:20] = (62).to_bytes(2, "little")
+    path = tmp_path / "not-a-library.so"
+    path.write_bytes(elf)
+    with pytest.raises(NativeArtifactError, match="ET_DYN"):
+        inspect_native_artifact(path)
+
+
+def test_native_artifact_requires_macho_dylib_file_type(tmp_path):
+    import pytest
+    from builder_upt.native_artifacts import NativeArtifactError, inspect_native_artifact
+
+    macho = bytearray(16)
+    macho[:4] = b"\\xcf\\xfa\\xed\\xfe"  # little-endian 64-bit Mach-O
+    macho[4:8] = (0x01000007).to_bytes(4, "little")
+    macho[12:16] = (2).to_bytes(4, "little")  # MH_EXECUTE, not MH_DYLIB
+    path = tmp_path / "not-a-library.dylib"
+    path.write_bytes(macho)
+    with pytest.raises(NativeArtifactError, match="MH_DYLIB"):
+        inspect_native_artifact(path)
