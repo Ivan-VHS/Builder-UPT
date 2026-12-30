@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+import os
 from pathlib import Path
 
 from builder_upt.errors import SafetyError
@@ -33,3 +34,23 @@ class ExclusiveFileLockTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+    @unittest.skipUnless(hasattr(os, "O_NOFOLLOW") or os.name == "nt", "platform has no symlink support")
+    def test_symlink_lock_path_is_rejected(self) -> None:
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "real.lock"
+            target.write_bytes(b"safe")
+            link = root / "linked.lock"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlinks are unavailable on this platform")
+            with self.assertRaisesRegex(SafetyError, "symbolic link"):
+                with exclusive_file_lock(link):
+                    self.fail("a symlink lock target must not be opened")
+
+
