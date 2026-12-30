@@ -209,3 +209,7 @@ builder_upt/       Core package: discovery, manifest, planner, execution, packag
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Visual help and quick reference
+
+Open the [Visual Help Atlas](VISUAL_HELP_ATLAS.md) for a compact project overview, the relevant visual reference or screenshot, a workflow diagram, first steps, and troubleshooting links.
