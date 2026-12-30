@@ -289,39 +289,74 @@ def _run_streaming(
 
 
 def _validate_plan(plan: BuildPlan) -> None:
+    import re
+
+    identifier = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
     if not isinstance(plan, BuildPlan):
         raise SafetyError("Execution requires a BuildPlan object")
     if plan.schema != _PLAN_SCHEMA:
         raise SafetyError(f"Unsupported build plan schema: {plan.schema!r}")
     if plan.execution != "plan_only" or plan.commands_executed is not False:
         raise SafetyError("Only an unexecuted plan-only BuildPlan may be submitted")
-    if plan.target_maturity not in {"verified", "partial"}:
-        raise SafetyError("Experimental targets are not eligible for normal execution")
-    if not plan.project_id or not plan.target_id or not plan.ordered_steps:
-        raise SafetyError("Build plan identity and at least one step are required")
+    if not isinstance(plan.target_maturity, str) or plan.target_maturity not in {"verified", "partial"}:
+        raise SafetyError("Experimental or invalid targets are not eligible for normal execution")
+    if (
+        not isinstance(plan.project_id, str)
+        or not identifier.fullmatch(plan.project_id)
+        or not isinstance(plan.target_id, str)
+        or not identifier.fullmatch(plan.target_id)
+    ):
+        raise SafetyError("Build plan has a missing or non-canonical identity")
+    if (
+        not isinstance(plan.ordered_steps, (tuple, list))
+        or not 1 <= len(plan.ordered_steps) <= 512
+    ):
+        raise SafetyError("Build plan must contain 1..512 ordered steps")
 
     seen: set[str] = set()
-    declared_artifacts: set[str] = set()
+    artifact_paths: set[str] = set()
     for step in plan.ordered_steps:
-        if not isinstance(step, BuildStep) or not step.step_id or step.step_id in seen:
+        if (
+            not isinstance(step, BuildStep)
+            or not isinstance(step.step_id, str)
+            or not identifier.fullmatch(step.step_id)
+            or step.step_id in seen
+        ):
             raise SafetyError("Build plan contains a malformed or duplicate step")
         if type(step.timeout_seconds) is not int or not 1 <= step.timeout_seconds <= 86400:
             raise SafetyError(f"Invalid timeout for step {step.step_id}")
-        if not isinstance(step.toolchain, str) or not step.toolchain.strip():
-            raise SafetyError(f"Missing toolchain for step {step.step_id}")
-        if not step.argv or not all(isinstance(item, str) for item in step.argv):
+        if (
+            not isinstance(step.toolchain, str)
+            or not step.toolchain.strip()
+            or len(step.toolchain) > 64
+        ):
+            raise SafetyError(f"Invalid toolchain for step {step.step_id}")
+        if (
+            not isinstance(step.argv, (tuple, list))
+            or not 1 <= len(step.argv) <= 256
+            or not all(isinstance(item, str) and item.strip() for item in step.argv)
+        ):
             raise SafetyError(f"Invalid argv for step {step.step_id}")
+        if not isinstance(step.dependencies, (tuple, list)):
+            raise SafetyError(f"Invalid dependencies for step {step.step_id}")
         for dependency in step.dependencies:
-            if dependency not in seen:
+            if not isinstance(dependency, str) or dependency not in seen:
                 raise SafetyError(
-                    f"Plan is not dependency-first: {step.step_id} depends on {dependency}"
+                    f"Plan is not dependency-first: {step.step_id} depends on {dependency!r}"
                 )
+        if not isinstance(step.expected_artifacts, (tuple, list)):
+            raise SafetyError(f"Invalid expected_artifacts for step {step.step_id}")
         for relative in step.expected_artifacts:
             validate_relative_artifact_name(relative)
             key = relative.casefold()
-            if key in declared_artifacts:
+            if key in artifact_paths:
                 raise SafetyError(f"Build plan declares an artifact more than once: {relative}")
-            declared_artifacts.add(key)
+            if any(
+                key.startswith(existing + "/") or existing.startswith(key + "/")
+                for existing in artifact_paths
+            ):
+                raise SafetyError(f"Build plan declares overlapping artifact paths: {relative}")
+            artifact_paths.add(key)
         seen.add(step.step_id)
 
 
