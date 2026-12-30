@@ -25,6 +25,19 @@ class ProcessTreeCleanupTests(unittest.TestCase):
             self.assertTrue(outcome["timed_out"])
             self.assertNotEqual(outcome["exit_code"], 0)
 
+    def test_timeout_is_enforced_after_child_closes_stdout(self) -> None:
+        with TemporaryDirectory() as directory:
+            source = Path(directory)
+            outcome = _run_streaming(
+                [sys.executable, "-c", "import os,time; os.close(1); os.close(2); time.sleep(30)"],
+                cwd=source,
+                env=os.environ.copy(),
+                timeout=1,
+                log=None,
+            )
+            self.assertTrue(outcome["timed_out"])
+            self.assertNotEqual(outcome["exit_code"], 0)
+
     @unittest.skipUnless(os.name == "posix", "process-group descendant test uses POSIX sessions")
     def test_timeout_kills_descendant_processes(self) -> None:
         with TemporaryDirectory() as directory:
