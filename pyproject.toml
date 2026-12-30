@@ -18,6 +18,7 @@ freeze = ["pyinstaller>=6.0"]
 
 [project.scripts]
 builder-upt = "builder_upt.cli:main"
+builder-upt-mcp = "builder_upt.mcp_server:main"
 
 [tool.setuptools]
 packages = ["builder_upt"]
