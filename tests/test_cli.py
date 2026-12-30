@@ -154,3 +154,11 @@ def test_cli_build_receipt_uses_the_exact_reviewed_plan_fingerprint(tmp_path, ca
     receipt = json.loads(capsys.readouterr().out)
     assert receipt["plan_sha256"] == expected_fingerprint
     assert receipt["status"] == "succeeded"
+
+
+
+def test_package_cli_defaults_to_the_canonical_application_version():
+    from builder_upt import __version__
+
+    args = build_parser().parse_args(["package", "."])
+    assert args.version == __version__
