@@ -188,3 +188,28 @@ def test_checksum_writer_rejects_symbolic_links_in_release_tree(tmp_path):
     with pytest.raises(PackageError, match="symbolic link"):
         write_checksums(tmp_path)
     assert not (tmp_path / "SHA256SUMS.txt").exists()
+
+
+
+def test_package_and_checksum_roots_reject_symbolic_links(tmp_path):
+    import pytest
+    from builder_upt.errors import PackageError
+    from builder_upt.packaging import verify_checksums
+
+    real = tmp_path / "real"
+    real.mkdir()
+    (real / "payload.bin").write_bytes(b"payload")
+    source_link = tmp_path / "source-link"
+    checksum_link = tmp_path / "checksum-link"
+    try:
+        source_link.symlink_to(real, target_is_directory=True)
+        checksum_link.symlink_to(real, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable")
+
+    with pytest.raises(PackageError, match="source root"):
+        create_portable_zip(source_link, tmp_path / "package.zip")
+    with pytest.raises(PackageError, match="Checksum root"):
+        write_checksums(checksum_link)
+    with pytest.raises(PackageError, match="Checksum root"):
+        verify_checksums(checksum_link)
