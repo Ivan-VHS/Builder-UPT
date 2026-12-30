@@ -87,8 +87,11 @@ def _open_regular_file(path: Path) -> BinaryIO:
 
 
 def collect_files(source: Path, *, include_hidden: bool = False) -> list[Path]:
+    source_path = source.expanduser()
+    if source_path.is_symlink():
+        raise PackageError("Package source root must not be a symbolic link")
     try:
-        source_root = source.expanduser().resolve(strict=True)
+        source_root = source_path.resolve(strict=True)
     except OSError as exc:
         raise PackageError(f"Package source is not accessible: {exc}") from exc
     if not source_root.is_dir():
@@ -334,8 +337,11 @@ def create_portable_zip(
     reproducible: bool = False,
 ) -> dict[str, Any]:
     """Build a filtered ZIP and verify its contents before atomic replacement."""
+    source_path = source.expanduser()
+    if source_path.is_symlink():
+        raise PackageError("Package source root must not be a symbolic link")
     try:
-        source_root = source.expanduser().resolve(strict=True)
+        source_root = source_path.resolve(strict=True)
     except OSError as exc:
         raise PackageError(f"Package source is not accessible: {exc}") from exc
     if not source_root.is_dir():
@@ -528,7 +534,10 @@ def _checksum_files(directory: Path) -> list[tuple[str, Path]]:
     return sorted(files, key=lambda item: item[0])
 
 def write_checksums(directory: Path) -> Path:
-    root = directory.expanduser().resolve(strict=True)
+    source = directory.expanduser()
+    if source.is_symlink():
+        raise PackageError("Checksum root must not be a symbolic link")
+    root = source.resolve(strict=True)
     rows = [
         f"{sha256_file(path)}  {relative}"
         for relative, path in _checksum_files(root)
@@ -564,7 +573,10 @@ def write_checksums(directory: Path) -> Path:
 
 def verify_checksums(directory: Path) -> dict[str, Any]:
     """Verify checksum entries against the exact current recursive file inventory."""
-    root = directory.expanduser().resolve(strict=True)
+    source = directory.expanduser()
+    if source.is_symlink():
+        raise PackageError("Checksum root must not be a symbolic link")
+    root = source.resolve(strict=True)
     manifest = root / "SHA256SUMS.txt"
     if manifest.is_symlink() or not manifest.is_file():
         raise PackageError("SHA256SUMS.txt is missing or is not a regular file")
