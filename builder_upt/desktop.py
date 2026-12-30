@@ -757,7 +757,7 @@ class BuilderWorkbench(tk.Tk):
                 else:
                     self.busy = False
                     self.cancel_button.configure(state="disabled")
-                    self.target_selector.configure(state="readonly" if self.target_selector.cget("values") else "disabled")
+                    self.target_selector.configure(state="readonly" if self.target_select_var.get() else "disabled")
                     # A failed or cancelled attempt cannot be replayed from stale
                     # planning state. The user must validate a fresh plan first.
                     self.plan = None
