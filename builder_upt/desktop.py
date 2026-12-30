@@ -17,7 +17,7 @@ from builder_upt.executor import run_plan
 from builder_upt.manifest import load_manifest
 from builder_upt.planner import build_plan
 from builder_upt.safety import safe_output_root
-from builder_upt.executor import default_cache_root
+from builder_upt.executor import default_cache_root, project_cache_path
 
 _SOVEREIGN_UI_DIR = Path(__file__).resolve().parents[1] / "design-system" / "sovereign"
 if _SOVEREIGN_UI_DIR.is_dir():
@@ -366,6 +366,12 @@ class BuilderWorkbench(tk.Tk):
             return
         self.build_button.configure(state="normal")
         self.release_status.configure(text="PLAN VALIDATED", fg=GREEN)
+        target_output = safe_output_root(
+            default_cache_root(),
+            self.project.root,
+            project_cache_path(self.project.root, self.plan.target_id),
+        )
+        self.output_text.configure(text=f"OUTPUT  /  {target_output}")
         self.target_var.set(
             f"Maturity: {self.plan.target_maturity.upper()}\n"
             f"Steps: {len(self.plan.ordered_steps)}\n"
@@ -386,7 +392,11 @@ class BuilderWorkbench(tk.Tk):
             return
         plan = self.plan
         project_root = self.project.root
-        output = safe_output_root(default_cache_root(), project_root)
+        output = safe_output_root(
+            default_cache_root(),
+            project_root,
+            project_cache_path(project_root, plan.target_id),
+        )
         prompt = (
             f"Target: {plan.target_id}\n"
             f"Maturity: {plan.target_maturity}\n"
