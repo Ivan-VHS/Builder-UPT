@@ -132,7 +132,7 @@ jobs:
         run: |
           find release-assets -type f ! -name SHA256SUMS-ALL.txt -print0 | sort -z | xargs -0 sha256sum > release-assets/SHA256SUMS-ALL.txt
       - name: Publish draft GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           draft: true
           generate_release_notes: true
