@@ -74,9 +74,9 @@ A lock collision denies the second build rather than interleaving two runs into 
 
 ## Child-process environment
 
-The executor does not pass through the full ambient environment by default. It copies a small host/toolchain allowlist (PATH, OS runtime paths, selected compiler/SDK variables), removes common language injection settings, redirects common package/build caches to the per-project cache and disables interactive Git credential prompts. Arbitrary secret variables such as GitHub tokens, cloud credentials and registry tokens are not inherited.
+The executor does not pass through the full ambient environment by default. It copies a small host/toolchain allowlist (PATH, OS runtime paths, selected compiler/SDK variables), removes common language injection settings, redirects common package/build caches to the per-project cache and disables interactive Git credential prompts. Common secret-bearing environment variables such as GitHub tokens, cloud credentials and registry tokens are not inherited by default.
 
-This allowlist is compatibility-oriented, not a security sandbox. Toolchains sometimes require additional non-secret environment variables; those should be explicitly reviewed and added rather than passing the entire user environment through.
+This is environment filtering, not credential isolation or a security sandbox. The child still runs with the invoking user's filesystem permissions. Because HOME/profile paths remain available for toolchain compatibility, a build script may still read credential files under the user's home directory; repository-local Git configuration may also remain relevant. Use a disposable least-privileged worker for untrusted projects. Toolchains sometimes require additional non-secret environment variables; those should be explicitly reviewed and added rather than passing the entire user environment through.
 
 ## Artifact and receipt trust
 
