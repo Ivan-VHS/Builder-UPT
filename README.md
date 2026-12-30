@@ -11,7 +11,7 @@ Builder-UPT is a single local build-orchestration application: one native workbe
 - Native Tk desktop workbench with project discovery, toolchain inventory, target selection, build planning, streaming logs, receipts, and portable packaging.
 - CLI: `init`, `inspect`, `plan`, `build`, `package`, `doctor`.
 - Project discovery: CMake, Cargo, .NET, Go, Python, Node, Java, and Make.
-- Stable O(V+E) dependency planning with bounded manifests, duplicate JSON-key rejection, missing-edge checks, cycle detection and a SHA-256 plan fingerprint.
+- Stable heap-prioritized dependency planning with O((V+E) log V) ordering with bounded manifests, duplicate JSON-key rejection, missing-edge checks, cycle detection and a SHA-256 plan fingerprint.
 - Explicit build confirmation; direct argument arrays; shell launchers blocked by default; allowlisted child-process environments; exclusive output locks; per-step timeouts and process-tree termination.
 - Per-project external cache paths, external tool caches where supported, bounded streaming output, success/failure receipts.
 - Fresh artifact verification with stale-output cleanup, path-traversal/symlink checks, SHA-256 evidence and self-checksummed run receipts.
