@@ -478,8 +478,11 @@ def create_portable_zip(
 
 
 def _checksum_files(directory: Path) -> list[tuple[str, Path]]:
-    """Return a deterministic regular-file inventory covered by SHA256SUMS.txt."""
-    root = directory.expanduser().resolve(strict=True)
+    """Return a deterministic regular-file inventory, rejecting symlinks/special files."""
+    source = directory.expanduser()
+    if source.is_symlink():
+        raise PackageError("Checksum root must not be a symbolic link")
+    root = source.resolve(strict=True)
     if not root.is_dir():
         raise PackageError(f"Checksum path is not a directory: {root}")
 
@@ -487,24 +490,38 @@ def _checksum_files(directory: Path) -> list[tuple[str, Path]]:
     files: list[tuple[str, Path]] = []
     for current, directories, filenames in os.walk(root, topdown=True, followlinks=False):
         current_path = Path(current)
-        directories[:] = [
-            name for name in sorted(directories)
-            if not (current_path / name).is_symlink()
-        ]
+        accepted_directories: list[str] = []
+        for name in sorted(directories):
+            path = current_path / name
+            if path.is_symlink():
+                raise PackageError(f"Checksum tree contains a symbolic-link directory: {path.relative_to(root)}")
+            if not path.is_dir():
+                raise PackageError(f"Checksum tree contains a non-directory entry: {path.relative_to(root)}")
+            accepted_directories.append(name)
+        directories[:] = accepted_directories
+
         for filename in sorted(filenames):
             path = current_path / filename
-            if path in {manifest, manifest.with_name("SHA256SUMS.txt.tmp")}:
+            if path == manifest:
                 continue
-            if path.is_symlink() or not path.is_file() or filename.endswith(".tmp"):
+            if filename.startswith(".SHA256SUMS.") and filename.endswith(".tmp"):
                 continue
+            try:
+                metadata = path.lstat()
+            except OSError as exc:
+                raise PackageError(f"Cannot inspect checksum input {path.relative_to(root)}: {exc}") from exc
+            if stat.S_ISLNK(metadata.st_mode):
+                raise PackageError(f"Checksum tree contains a symbolic link: {path.relative_to(root)}")
+            if not stat.S_ISREG(metadata.st_mode):
+                raise PackageError(f"Checksum tree contains a special file: {path.relative_to(root)}")
             relative = path.relative_to(root).as_posix()
             if not _safe_archive_path(relative):
                 raise PackageError(f"Unsafe path cannot be checksummed: {relative!r}")
             files.append((relative, path))
+
     if len(files) > MAX_PACKAGE_FILES:
         raise PackageError(f"Checksum inventory exceeds {MAX_PACKAGE_FILES} files")
     return sorted(files, key=lambda item: item[0])
-
 
 def write_checksums(directory: Path) -> Path:
     root = directory.expanduser().resolve(strict=True)
