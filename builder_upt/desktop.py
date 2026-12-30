@@ -42,7 +42,7 @@ class BuilderWorkbench(tk.Tk):
         super().__init__()
         self.title("Builder-UPT · Project Foundry")
         self.geometry("1360x860")
-        self.minsize(1040, 680)
+        self.minsize(960, 640)
         self.configure(bg=BG)
         self.project = None
         self.manifest = None
@@ -62,6 +62,7 @@ class BuilderWorkbench(tk.Tk):
         self.bind("<Control-Shift-i>", lambda _event: self.inspect_project())
         self.bind("<Control-Shift-m>", lambda _event: self.initialize_manifest())
         self.bind("<Control-Shift-d>", lambda _event: self.run_doctor())
+        self.bind("<Control-Shift-c>", lambda _event: self.copy_selected_argv())
         self.bind("<Configure>", self._handle_resize)
 
     def _style(self) -> None:
@@ -226,6 +227,10 @@ class BuilderWorkbench(tk.Tk):
             state="disabled",
         )
         self.step_details.pack(fill="x", pady=(8, 0))
+        step_actions = ttk.Frame(steps_panel)
+        step_actions.pack(fill="x", pady=(6, 0))
+        ttk.Button(step_actions, text="COPY EXACT ARGV", style="Quiet.TButton",
+                   command=self.copy_selected_argv).pack(side="left")
 
         log_panel = self._card(centre, "04  /  EXECUTION CONSOLE")
         log_panel.pack(fill="both", expand=True)
@@ -312,25 +317,25 @@ class BuilderWorkbench(tk.Tk):
 
     def _refresh_target_choices(self) -> None:
         if not self.project:
-            self.target_selector.configure(values=())
+            self.target_selector.configure(values=(), state="disabled")
             self.target_select_var.set("")
             return
         manifest_path = self.project.root / "builder-upt.json"
         if not manifest_path.is_file():
             self.manifest = None
-            self.target_selector.configure(values=())
+            self.target_selector.configure(values=(), state="disabled")
             self.target_select_var.set("")
             return
         try:
             self.manifest = load_manifest(manifest_path)
         except BuilderError as error:
             self.manifest = None
-            self.target_selector.configure(values=())
+            self.target_selector.configure(values=(), state="disabled")
             self.target_select_var.set("")
             self._append(f"Manifest needs attention: {error}")
             return
         target_ids = [target["target_id"] for target in self.manifest["targets"]]
-        self.target_selector.configure(values=target_ids)
+        self.target_selector.configure(values=target_ids, state="readonly" if target_ids else "disabled")
         if self.target_select_var.get() not in target_ids:
             self.target_select_var.set(target_ids[0] if target_ids else "")
 
@@ -348,6 +353,21 @@ class BuilderWorkbench(tk.Tk):
         self.step_details.delete("1.0", "end")
         self.step_details.insert("1.0", "Select a step to inspect its exact argv, dependencies, timeout and expected outputs.")
         self.step_details.configure(state="disabled")
+
+    def copy_selected_argv(self) -> None:
+        if not self.plan:
+            return
+        selection = self.steps.selection()
+        if not selection:
+            messagebox.showinfo("No step selected", "Select a step in the Step Graph first.", parent=self)
+            return
+        step = next((item for item in self.plan.ordered_steps if item.step_id == selection[0]), None)
+        if step is None:
+            return
+        payload = json.dumps(list(step.argv), ensure_ascii=False, indent=2)
+        self.clipboard_clear()
+        self.clipboard_append(payload)
+        self.status_var.set(f"ARGV COPIED  /  {step.step_id}")
 
     def _show_step_details(self, _event: tk.Event | None = None) -> None:
         if not self.plan:
@@ -557,6 +577,7 @@ class BuilderWorkbench(tk.Tk):
         ):
             return
         if self._run_cli_action(["init", str(self.project.root)], "MANIFEST INITIALIZATION") == 0:
+            self._refresh_target_choices()
             self._append("Review every declared command before approving a build.")
             self.inspect_project()
 
@@ -566,6 +587,9 @@ class BuilderWorkbench(tk.Tk):
     def _append(self, value: str) -> None:
         self.log.configure(state="normal")
         self.log.insert("end", value + ("" if value.endswith("\n") else "\n"))
+        current_chars = self.log.count("1.0", "end-1c", "chars")
+        if current_chars and current_chars[0] > 200_000:
+            self.log.delete("1.0", f"1.0 + {current_chars[0] - 150_000} chars")
         self.log.see("end")
         self.log.configure(state="disabled")
 
@@ -578,6 +602,9 @@ class BuilderWorkbench(tk.Tk):
 
     def open_project(self) -> None:
         selected = filedialog.askdirectory(title="Select project folder")
+        if self.busy:
+            messagebox.showwarning("Build running", "Wait for or cancel the active build before switching projects.", parent=self)
+            return
         if not selected:
             return
         try:
@@ -682,6 +709,7 @@ class BuilderWorkbench(tk.Tk):
         self.cancel_event.clear()
         self.busy = True
         self.build_button.configure(state="disabled")
+        self.target_selector.configure(state="disabled")
         self.cancel_button.configure(state="normal")
         self.status_var.set("BUILD RUNNING  /  SOURCE TREE UNCHANGED")
         self.release_status.configure(text="BUILDING", fg=ACCENT)
@@ -711,6 +739,7 @@ class BuilderWorkbench(tk.Tk):
                 elif kind == "done":
                     self.busy = False
                     self.cancel_button.configure(state="disabled")
+                    self.target_selector.configure(state="readonly" if self.target_selector.cget("values") else "disabled")
                     self.build_button.configure(state="normal")
                     self.receipt = value
                     self._populate_artifacts(value)
@@ -728,6 +757,7 @@ class BuilderWorkbench(tk.Tk):
                 else:
                     self.busy = False
                     self.cancel_button.configure(state="disabled")
+                    self.target_selector.configure(state="readonly" if self.target_selector.cget("values") else "disabled")
                     self.build_button.configure(state="normal" if self.plan else "disabled")
                     cancelled = "cancelled" in str(value).casefold()
                     if cancelled:
