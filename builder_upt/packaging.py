@@ -173,59 +173,58 @@ def _read_bounded_member(
 def verify_portable_zip(archive_path: Path) -> dict[str, Any]:
     """Verify bounded ZIP structure, exact membership and each file's SHA-256."""
     archive_path = archive_path.expanduser()
-    if archive_path.is_symlink() or not archive_path.is_file():
-        raise PackageError("Package archive must be a regular, non-symlink file")
-    if archive_path.stat().st_size > MAX_PACKAGE_EXPANDED_BYTES:
-        raise PackageError("Compressed package exceeds the 2 GiB input limit")
     try:
-        with zipfile.ZipFile(archive_path, "r") as archive:
-            entries = archive.infolist()
-            if not entries or len(entries) > MAX_PACKAGE_FILES + 1:
-                raise PackageError("Package has an invalid or excessive number of ZIP entries")
+        with _open_regular_file(archive_path) as archive_stream:
+            if os.fstat(archive_stream.fileno()).st_size > MAX_PACKAGE_EXPANDED_BYTES:
+                raise PackageError("Compressed package exceeds the 2 GiB input limit")
+            with zipfile.ZipFile(archive_stream, "r") as archive:
+                entries = archive.infolist()
+                if not entries or len(entries) > MAX_PACKAGE_FILES + 1:
+                    raise PackageError("Package has an invalid or excessive number of ZIP entries")
 
-            by_name: dict[str, zipfile.ZipInfo] = {}
-            folded_names: set[str] = set()
-            for entry in entries:
-                name = entry.filename
-                if not _safe_archive_path(name):
-                    raise PackageError(f"Package contains an unsafe ZIP path: {name!r}")
-                folded = name.casefold()
-                if folded in folded_names:
-                    raise PackageError(f"Package contains case-colliding ZIP paths: {name}")
-                folded_names.add(folded)
-                by_name[name] = entry
+                by_name: dict[str, zipfile.ZipInfo] = {}
+                folded_names: set[str] = set()
+                for entry in entries:
+                    name = entry.filename
+                    if not _safe_archive_path(name):
+                        raise PackageError(f"Package contains an unsafe ZIP path: {name!r}")
+                    folded = name.casefold()
+                    if folded in folded_names:
+                        raise PackageError(f"Package contains case-colliding ZIP paths: {name}")
+                    folded_names.add(folded)
+                    by_name[name] = entry
 
-                if entry.flag_bits & 0x1:
-                    raise PackageError(f"Encrypted ZIP entry is not supported: {name}")
-                mode = (entry.external_attr >> 16) & 0xFFFF
-                file_type = stat.S_IFMT(mode)
-                if entry.is_dir() or file_type not in (0, stat.S_IFREG):
-                    raise PackageError(f"Package contains a non-regular ZIP entry: {name}")
-                if entry.file_size > MAX_FILE_BYTES:
-                    raise PackageError(f"Package file exceeds the 1 GiB limit: {name}")
-                if entry.file_size and not entry.compress_size:
-                    raise PackageError(f"Suspicious ZIP entry has no compressed bytes: {name}")
-                if (
-                    entry.compress_size
-                    and entry.file_size / entry.compress_size > MAX_COMPRESSION_RATIO
-                ):
-                    raise PackageError(f"Suspicious ZIP compression ratio: {name}")
+                    if entry.flag_bits & 0x1:
+                        raise PackageError(f"Encrypted ZIP entry is not supported: {name}")
+                    mode = (entry.external_attr >> 16) & 0xFFFF
+                    file_type = stat.S_IFMT(mode)
+                    if entry.is_dir() or file_type not in (0, stat.S_IFREG):
+                        raise PackageError(f"Package contains a non-regular ZIP entry: {name}")
+                    if entry.file_size > MAX_FILE_BYTES:
+                        raise PackageError(f"Package file exceeds the 1 GiB limit: {name}")
+                    if entry.file_size and not entry.compress_size:
+                        raise PackageError(f"Suspicious ZIP entry has no compressed bytes: {name}")
+                    if (
+                        entry.compress_size
+                        and entry.file_size / entry.compress_size > MAX_COMPRESSION_RATIO
+                    ):
+                        raise PackageError(f"Suspicious ZIP compression ratio: {name}")
 
-            manifest_info = by_name.get(_MANIFEST_NAME)
-            if manifest_info is None:
-                raise PackageError("Package manifest is missing")
-            raw_manifest = _read_bounded_member(
-                archive, manifest_info, MAX_MANIFEST_BYTES
-            )
-            try:
-                manifest = json.loads(
-                    raw_manifest.decode("utf-8"),
-                    object_pairs_hook=_reject_duplicate_json_keys,
-                    parse_constant=lambda value: (_ for _ in ()).throw(
-                        PackageError(f"Invalid JSON constant: {value}")
-                    ),
+                manifest_info = by_name.get(_MANIFEST_NAME)
+                if manifest_info is None:
+                    raise PackageError("Package manifest is missing")
+                raw_manifest = _read_bounded_member(
+                    archive, manifest_info, MAX_MANIFEST_BYTES
                 )
-            except PackageError:
+                try:
+                    manifest = json.loads(
+                        raw_manifest.decode("utf-8"),
+                        object_pairs_hook=_reject_duplicate_json_keys,
+                        parse_constant=lambda value: (_ for _ in ()).throw(
+                            PackageError(f"Invalid JSON constant: {value}")
+                        ),
+                    )
+                except PackageError:
                 raise
             except (UnicodeError, json.JSONDecodeError, RecursionError) as exc:
                 raise PackageError("Package manifest is not valid UTF-8 JSON") from exc
@@ -593,10 +592,14 @@ def verify_checksums(directory: Path) -> dict[str, Any]:
     manifest = root / "SHA256SUMS.txt"
     if manifest.is_symlink() or not manifest.is_file():
         raise PackageError("SHA256SUMS.txt is missing or is not a regular file")
-    if manifest.stat().st_size > MAX_MANIFEST_BYTES:
-        raise PackageError("SHA256SUMS.txt exceeds the 8 MiB size limit")
     try:
-        lines = manifest.read_text(encoding="utf-8").splitlines()
+        with _open_regular_file(manifest) as stream:
+            raw = stream.read(MAX_MANIFEST_BYTES + 1)
+        if len(raw) > MAX_MANIFEST_BYTES:
+            raise PackageError("SHA256SUMS.txt exceeds the 8 MiB size limit")
+        lines = raw.decode("utf-8").splitlines()
+    except PackageError:
+        raise
     except (OSError, UnicodeError) as exc:
         raise PackageError(f"Cannot read SHA256SUMS.txt: {exc}") from exc
 
