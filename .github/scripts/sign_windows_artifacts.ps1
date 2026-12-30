@@ -16,7 +16,7 @@ if ([string]::IsNullOrWhiteSpace($timestampUrl)) {
 if ([string]::IsNullOrWhiteSpace($certificateBase64) -and
     [string]::IsNullOrWhiteSpace($certificatePassword)) {
     Write-Host "AUTHENTICODE_SIGNING=SKIPPED (publisher certificate secrets are not configured)."
-    exit 0
+    return
 }
 
 if ([string]::IsNullOrWhiteSpace($certificateBase64) -or
