@@ -8,9 +8,9 @@
 
 - Определяет распространённые типы проектов и инвентаризирует доступные локальные toolchain.
 - Создаёт стартовый манифест \`builder-upt.json\` для проекта.
-- Проверяет манифест цели и выводит детерминированный план сборки с учётом зависимостей.
-- Выполняет рассмотренный план с ограниченными аргументами команд и явным подтверждением.
-- Упаковывает выбранный каталог результатов в отфильтрованный переносимый ZIP и создаёт контрольные суммы.
+- Проверяет ограниченный JSON-манифест, строит стабильный граф зависимостей за O(V+E) и добавляет SHA-256 fingerprint плана.
+- Выполняет рассмотренный план с ограниченным окружением процессов, блокировкой каталога сборки, очисткой устаревших выходов, ограниченными аргументами и явным подтверждением.
+- Упаковывает выбранный каталог в проверяемый ZIP с ограничениями размера/путей, файловыми хешами и рекурсивными контрольными суммами; поддерживает воспроизводимый режим ZIP.
 - Включает CLI и графическую рабочую среду.
 
 ## Требования
@@ -37,7 +37,10 @@ builder-upt inspect ./path/to/project
 builder-upt init ./path/to/project
 builder-upt plan ./path/to/project
 builder-upt build ./path/to/project --yes
-builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --version 1.2.0 --platform windows --arch x64
+builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --version 1.2.0 --platform windows --arch x64 --reproducible
+builder-upt verify --package ./dist/MyApp.zip
+builder-upt verify --checksums ./dist
+builder-upt verify --receipt ./path/to/builder-upt-receipt.json
 builder-upt doctor
 builder-upt inspect .
 ~~~
@@ -151,3 +154,30 @@ MIT License. Сохраняйте copyright и license notices. README не до
 ---
 
 <p align="center"><sub>Inspect before plan. Plan before execute. Verify before package.</sub></p>
+
+
+## Доказательства сборки и независимая проверка
+
+Каждый запуск записывает receipt с уникальным ID, SHA-256 fingerprint проверенного плана, статусами шагов и хешами новых артефактов. До выполнения шага ожидаемые выходные файлы удаляются, поэтому артефакт от прошлого запуска не может выдать себя за результат текущего. SHA-256 receipt обнаруживает случайное повреждение, но не является цифровой подписью.
+
+Независимая проверка receipt и реальных байтов артефактов:
+
+```sh
+builder-upt verify --receipt ./build-output/builder-upt-receipt.json
+```
+
+Проверка ZIP по встроенному списку файлов и SHA-256:
+
+```sh
+builder-upt verify --package ./dist/MyApp.zip
+```
+
+Проверка рекурсивного `SHA256SUMS.txt`:
+
+```sh
+builder-upt verify --checksums ./dist
+```
+
+Флаг `--reproducible` нормализует ZIP timestamps и исключает время упаковки из manifest. Он обеспечивает повторяемость ZIP при одинаковых байтах файлов и метаданных, но не доказывает побитовую воспроизводимость самой компиляции на разных хостах.
+
+Локальный исполнитель не является sandbox: доверяйте исходному коду и manifest, используйте минимальные права ОС или отдельный изолированный worker для недоверенных проектов.
