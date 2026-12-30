@@ -128,6 +128,7 @@ def test_concurrent_builds_cannot_share_the_same_output_cache(tmp_path, monkeypa
             "duration_seconds": 0.01,
             "output_tail": "finished",
             "timed_out": False,
+            "cancelled": False,
         }
 
     monkeypatch.setattr(executor, "_run_streaming", blocking_command)
@@ -152,3 +153,40 @@ def test_concurrent_builds_cannot_share_the_same_output_cache(tmp_path, monkeypa
     assert not worker.is_alive()
     assert first_errors == []
     assert (output / "builder-upt-receipt.json").is_file()
+
+
+def test_cancel_event_stops_command_and_writes_cancelled_receipt(tmp_path):
+    import json
+    import threading
+
+    source = tmp_path / "src"
+    source.mkdir()
+    output = tmp_path / "cache"
+    cancel_event = threading.Event()
+    plan = BuildPlan(
+        "builder-upt.build-plan.v1",
+        "demo",
+        "test",
+        "verified",
+        (BuildStep("long-running", (), "python", (
+            "python", "-c", "import time; print('ready', flush=True); time.sleep(30)"
+        )),),
+    )
+
+    def cancel_after_start(line):
+        if line == "ready":
+            cancel_event.set()
+
+    with pytest.raises(BuildError, match="cancelled"):
+        run_plan(
+            plan,
+            source,
+            output=output,
+            confirm=True,
+            log=cancel_after_start,
+            cancel_event=cancel_event,
+        )
+
+    receipt = json.loads((output / "builder-upt-receipt.json").read_text(encoding="utf-8"))
+    assert receipt["status"] == "cancelled"
+    assert receipt["steps"][0]["status"] == "cancelled"
