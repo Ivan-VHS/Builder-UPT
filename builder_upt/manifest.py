@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path, PurePosixPath, PureWindowsPath
+from pathlib import Path
 from typing import Any
 
 from .errors import ManifestError
@@ -27,11 +27,19 @@ def _is_non_empty_string(value: Any) -> bool:
 def validate_manifest(data: Any) -> None:
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:
         raise ManifestError(f"Manifest schema must be {SCHEMA}")
-    if not _is_non_empty_string(data.get("project_id")):
-        raise ManifestError("Project ID is required")
-    if not _is_non_empty_string(data.get("name")):
+    allowed_root = {"schema", "project_id", "name", "version", "description", "targets"}
+    if set(data) - allowed_root:
+        raise ManifestError(f"Unsupported project manifest fields: {sorted(set(data) - allowed_root)}")
+    if "description" in data and not isinstance(data["description"], str):
+        raise ManifestError("Project description must be a string")
+    project_id = data.get("project_id")
+    if not isinstance(project_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", project_id):
+        raise ManifestError("Project ID must start with a lowercase letter or digit and contain only lowercase letters, digits, '.', '_' or '-'")
+    if not isinstance(data.get("name"), str) or not data["name"].strip():
         raise ManifestError("Project name is required")
-
+    version = data.get("version")
+    if not isinstance(version, str) or not version.strip():
+        raise ManifestError("Project version is required")
     targets = data.get("targets")
     if not isinstance(targets, list) or not targets:
         raise ManifestError("At least one target is required")
@@ -40,7 +48,9 @@ def validate_manifest(data: Any) -> None:
     for target in targets:
         if not isinstance(target, dict):
             raise ManifestError("Target entries must be objects")
-
+        allowed_target = {"target_id", "maturity", "steps"}
+        if set(target) - allowed_target:
+            raise ManifestError(f"Unsupported target fields: {sorted(set(target) - allowed_target)}")
         target_id = target.get("target_id")
         if not _is_non_empty_string(target_id) or target_id in target_ids:
             raise ManifestError("Target IDs must be non-empty and unique")
@@ -58,6 +68,33 @@ def validate_manifest(data: Any) -> None:
         for step in steps:
             if not isinstance(step, dict):
                 raise ManifestError("Build steps must be objects")
+            allowed_step = {
+                "step_id", "dependencies", "toolchain", "argv",
+                "expected_artifacts", "timeout_seconds",
+            }
+            if set(step) - allowed_step:
+                raise ManifestError(f"Unsupported fields in step {step.get('step_id', '<unknown>')}: {sorted(set(step) - allowed_step)}")
+            sid = step.get("step_id")
+            if not isinstance(sid, str) or not sid.strip() or sid in step_ids:
+                raise ManifestError(f"Step IDs must be unique in target {target_id}")
+            step_ids.add(sid)
+            toolchain = step.get("toolchain")
+            if not isinstance(toolchain, str) or not toolchain.strip():
+                raise ManifestError(f"Step {sid} must declare a non-empty toolchain")
+            argv = step.get("argv")
+            if not isinstance(argv, list) or not argv or not all(isinstance(x, str) and x.strip() for x in argv):
+                raise ManifestError(f"Step {sid} must have a non-empty argv string array")
+            if "dependencies" not in step:
+                raise ManifestError(f"Step {sid} must declare dependencies explicitly, even when empty")
+            dependencies = step["dependencies"]
+            if not isinstance(dependencies, list) or not all(isinstance(x, str) and x.strip() for x in dependencies):
+                raise ManifestError(f"Step {sid} dependencies must be a string array")
+            artifacts = step.get("expected_artifacts", [])
+            if not isinstance(artifacts, list) or not all(isinstance(x, str) and x.strip() for x in artifacts):
+                raise ManifestError(f"Step {sid} expected_artifacts must be a string array")
+            timeout = step.get("timeout_seconds", 1800)
+            if type(timeout) is not int or timeout < 1 or timeout > 86400:
+                raise ManifestError(f"Invalid timeout for step {sid}")
 
             step_id = step.get("step_id")
             if not _is_non_empty_string(step_id) or step_id in step_ids:

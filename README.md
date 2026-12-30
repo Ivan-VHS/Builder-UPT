@@ -38,14 +38,8 @@ The canonical application entry point is `builder-upt` (or `python -m builder_up
 
 Python 3.11+ and Tk support are required. Install the package into a virtual environment; the selected project toolchain (CMake, Cargo, .NET, Go, Python, Node, Java or Make) is installed separately. No C89 compiler seed or zero-dependency native builder is claimed.
 
-```powershell
-py -3 -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
-python -m pip install --upgrade pip
-python -m pip install .
-builder-upt                         # opens the main desktop workbench
-builder-upt-gui                     # explicit GUI launcher
-python -m builder_upt               # module launcher
+~~~sh
+python -m pip install ".[test]"
 builder-upt inspect ./path/to/project
 ```
 
@@ -67,9 +61,16 @@ Only then execute it:
 
 ```sh
 builder-upt build ./path/to/project --yes
-```
+builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --version 1.2.0 --platform windows --arch x64
+builder-upt doctor
+python -m pytest
 
-See [UNIFIED-APPLICATION.md](docs/UNIFIED-APPLICATION.md) for the one-app module map and launcher contract.
+# Self-build Builder-UPT from this repository
+builder-upt plan .
+builder-upt build . --yes
+~~~
+
+The self-build manifest is `builder-upt.json`; its JSON Schema is in `schemas/builder-upt.project.v1.schema.json`. The `test` extra installs the test runner. The build command requires an explicit `--yes` after reviewing the plan.
 
 ## 6. 🛡️ THREAT MODEL MATRIX
 
@@ -121,7 +122,7 @@ python -m pytest
 builder-upt doctor
 ```
 
-Build the included CMake integration example:
+GitHub Actions validates Python 3.11, 3.12 and 3.13 on Linux and Windows, including the test extra and wheel build. These checks define the supported CI matrix, not a universal pass-rate promise for every external toolchain or desktop host. Check CI for the exact commit.
 
 ```sh
 builder-upt build examples --yes

@@ -6,7 +6,7 @@
   "description": "Self-build manifest for Builder-UPT. Tests and wheel packaging run only after explicit local confirmation.",
   "targets": [
     {
-      "target_id": "host-python311",
+      "target_id": "host-python",
       "maturity": "partial",
       "steps": [
         {
@@ -34,7 +34,6 @@
             "wheel",
             ".",
             "--no-deps",
-            "--no-build-isolation",
             "--wheel-dir",
             "{output}/wheelhouse"
           ],

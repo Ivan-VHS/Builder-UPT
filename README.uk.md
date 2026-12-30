@@ -31,9 +31,13 @@ python -m pip install -e .
 
 ## Швидкий старт
 
-Перевірте локальне середовище й доступні toolchain:
-
-~~~bash
+~~~sh
+python -m pip install ".[test]"
+builder-upt inspect ./path/to/project
+builder-upt init ./path/to/project
+builder-upt plan ./path/to/project
+builder-upt build ./path/to/project --yes
+builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --version 1.2.0 --platform windows --arch x64
 builder-upt doctor
 builder-upt inspect .
 ~~~
@@ -79,10 +83,71 @@ Builder-UPT не вважає, що право на запуск збірки н
 ~~~bash
 python -m pip install -e ".[test,freeze]"
 python -m pytest
+
+# Self-build Builder-UPT from this repository
+builder-upt plan .
+builder-upt build . --yes
 ~~~
 
-GitHub Actions перевіряє Python 3.11, 3.12 і 3.13 на Ubuntu та Windows, включно з test extra і збиранням wheel. Це опис матриці CI, а не гарантія для кожного зовнішнього toolchain чи desktop host; результат перевіряйте для точного commit.
+Self-build manifest: `builder-upt.json`. JSON Schema: `schemas/builder-upt.project.v1.schema.json`. The `test` extra installs pytest; inspect the plan before confirming the build.
+
+## 6. 🛡️ МАТРИЦЯ МОДЕЛІ ЗАГРОЗ
 
 ## Участь і ліцензія
 
-Дивіться [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [CONTRIBUTING.md](CONTRIBUTING.md) та [LICENSE](LICENSE).
+## 7. 📐 ВЕКТОРИ ВІДПОВІДНОСТІ
+
+Запускайте `doctor`, інспекцію проєкту, перевірки детермінованого plan, pytest і валідацію пакування. Для релізу фіксуйте ОС, версію Python, версії toolchain і точний manifest. Не заявляйте пакування всіх платформ з одного host build.
+
+~~~sh
+python -m pytest
+builder-upt doctor
+builder-upt inspect ./path/to/project
+builder-upt plan ./path/to/project
+~~~
+
+GitHub Actions перевіряє Python 3.11, 3.12 і 3.13 на Ubuntu та Windows, включно з test extra і збиранням wheel. Це матриця CI, а не гарантія для кожного зовнішнього toolchain чи desktop host; перевіряйте точний commit.
+
+## 8. 🗣️ ДІАЛЕКТ ПОМИЛОК
+
+Зберігайте операцію, argv, робочу директорію, timeout, exit code, кінець виводу й checksum артефакту. Публічний інтерфейс використовує структуровані receipts; універсальний числовий діалект помилок не вигадується.
+
+Зберігайте операцію, argv, робочу директорію, timeout, exit code, кінець виводу й checksum артефакту. Не вигадуйте стабільне сімейство кодів, якщо реалізація повертає нативні винятки.
+
+## 9. 🧬 АЛГЕБРА ABI / ТИПІВ
+
+`builder-upt.json` — manifest проєкту. Детермінований граф залежностей передається локальному executor, який формує command receipts і packaging manifest. Ідентичність toolchain та hashes артефактів є доказами; оркестратор не гарантує ABI-сумісності різних toolchain.
+
+## 10. ⏳ ЧАСОВИЙ ЯКІР
+
+- Anchor date: **2026-12-28**
+- Baseline commit: `6128444cd56d6c41def2c70f2400c6384b61d3c2a9edafc7b03a13ab66ed29b0`
+- Git tree object: `31483c5044171e419b2f0cd8d2c07c3cf6e78d71b92dc0187681ace25c430b3f`
+
+Commit і Git tree ID фіксують точний базовий знімок; це нативні Git ID, а не вигаданий SHA-3 digest.
+
+## 11. 🎭 ЕСТЕТИЧНИЙ АРХЕТИП
+
+Dark Architect / Build Foundry: графітові панелі, точна сітка, лаконічні моноширинні command surfaces, стриманий amber-сигнал і чітке розділення inspect, plan, approved execution та package.
+
+## 12. 🔄 СИМБІОЗ ЕКОСИСТЕМИ
+
+Builder-UPT може оркеструвати build checks для Reaper, Pytyliki та інших проєктів. Він не володіє їхнім кодом, семантикою компілятора чи затвердженням релізу; кожен проєкт зберігає власні контракти.
+
+## 13. 🪦 КЛАДОВИЩЕ АНТИПАТЕРНІВ
+
+Жодного тихого виконання build. Жодного shell за замовчуванням. Жодних заяв про безпечність довільного source. Жодних прихованих завантажень залежностей. Жодного path traversal. Жодних секретів в архівах. Не заявляти, що Windows installer recipe перевірено на Linux.
+
+## 14. 📜 ЛІЦЕНЗІЯ ЯК ЗАВІТ
+
+MIT License. Зберігайте copyright і license notices. README не додає обмежень понад фактичні умови MIT.
+
+## 15. ✍️ АВТОРСЬКИЙ ПІДПИС
+
+Власник репозиторію / maintainer handle: `Ivan-VHS`. Персональний GPG fingerprint не заявляється; підписи перевіряйте через GitHub.
+
+**Maintainer seal:** Ivan-VHS · Builder-UPT · Sovereign Edition 2027
+
+---
+
+<p align="center"><sub>Inspect before plan. Plan before execute. Verify before package.</sub></p>

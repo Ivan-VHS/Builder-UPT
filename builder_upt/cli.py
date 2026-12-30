@@ -36,6 +36,13 @@ def create_manifest(path: str | Path, *, force: bool = False) -> Path:
     """Create the starter project manifest without executing any build steps."""
     root = Path(path).expanduser().resolve()
     project = detect_project(root)
+    project_id = re.sub(r"[^a-z0-9._-]+", "-", project.name.lower()).strip(".-_") or "project"
+    template = {
+        "schema": "builder-upt.project.v1", "project_id": project_id,
+        "name": project.name, "version": "0.1.0", "description": "",
+        "targets": [{"target_id": f"{platform.system().lower()}-{platform.machine().lower()}", "maturity": "partial",
+                     "steps": _default_steps(project.kind)}],
+    }
     destination = root / "builder-upt.json"
     if destination.exists() and not force:
         raise BuilderError("builder-upt.json already exists; pass --force to replace it")
