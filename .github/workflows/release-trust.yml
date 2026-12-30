@@ -23,5 +23,5 @@ jobs:
       artifact-metadata: write
     uses: ./.github/workflows/reusable-release-trust.yml
     with:
-      release_tag: \${{ github.event.release.tag_name || inputs.release_tag }}
+      release_tag: ${{ github.event.release.tag_name || inputs.release_tag }}
     secrets: inherit
