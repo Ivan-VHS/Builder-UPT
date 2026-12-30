@@ -5,6 +5,7 @@ import json
 import os
 import queue
 import signal
+import stat
 import subprocess
 import tempfile
 import threading
@@ -594,9 +595,36 @@ def run_plan(
         raise BuildError(f"Cannot prepare build output: {exc}") from exc
 
 
+def hash_regular_file(path: Path) -> tuple[int, str]:
+    """Return size and SHA-256 from one no-follow regular-file descriptor."""
+    candidate = Path(path)
+    if candidate.is_symlink():
+        raise OSError(f"Refusing to hash a symbolic link: {candidate}")
+    flags = os.O_RDONLY
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    if hasattr(os, "O_BINARY"):
+        flags |= os.O_BINARY
+
+    descriptor = os.open(candidate, flags)
+    try:
+        if candidate.is_symlink():
+            raise OSError(f"File was replaced by a symbolic link: {candidate}")
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise OSError(f"Refusing to hash a non-regular file: {candidate}")
+        digest = hashlib.sha256()
+        size = 0
+        with os.fdopen(descriptor, "rb", closefd=True) as stream:
+            descriptor = -1
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                size += len(chunk)
+                digest.update(chunk)
+        return size, digest.hexdigest()
+    finally:
+        if descriptor >= 0:
+            os.close(descriptor)
+
+
 def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return hash_regular_file(path)[1]
