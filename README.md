@@ -42,33 +42,9 @@ py -3 -m venv .venv
 .\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install .
-builder-upt --version
-builder-upt-gui
-```
-
-## Quick start
-
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install .
-builder-upt --version
-builder-upt-gui
-```
-
-You can also run directly from the checkout:
-
-```sh
-python -m builder_upt.cli --version
-python desktop/builder_upt.py
-```
-
-## First project
-
-Inspect a project without running its build commands:
-
-```sh
+builder-upt                 # opens the unified desktop workbench
+python -m builder_upt        # same application entry point
+builder-upt gui              # explicit desktop launch
 builder-upt inspect ./path/to/project
 ```
 

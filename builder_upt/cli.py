@@ -177,15 +177,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_cmd_runtime)
     return parser
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
         code = args.func(args)
     except BuilderError as exc:
         print(json.dumps({"error": exc.as_dict()}, ensure_ascii=False), file=sys.stderr)
         code = 2
-    raise SystemExit(code)
+    return int(code)
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
