@@ -1,53 +1,35 @@
-# Builder-UPT — Deterministic Build-to-Verified-Package Pipeline
+# Builder-UPT — Build-to-Verified-Package Workbench
 
-**Document type:** Product Core contract v1  
-**Status:** Architecture target and consolidation guide; supported toolchains, target maturity and CI results remain individually qualified.
+**Signature feature:** one manifest-driven pipeline that inspects a project, constructs a deterministic dependency plan, executes explicitly approved local commands, verifies outputs and creates an integrity-checked portable package.
 
-## Signature feature
+## The recognizable build flow
 
-Builder-UPT's defining feature is one **reviewed and deterministic build pipeline** that turns a discovered project into a validated dependency plan, performs explicitly approved local steps, verifies outputs and produces a portable integrity-checked package.
+**Discover → Manifest → Graph → Review → Confirm → Execute → Receipt → Verify Artifacts → Package.**
 
-## Canonical build flow
+The GUI and CLI are two entry points into the same local build-orchestration core. Builder-UPT orchestrates external toolchains; it does not pretend to be a compiler or sandbox the invoked build system.
 
-1. Inspect the project and discover its declared build files and installed toolchains.
-2. Normalize targets, dependencies, commands, timeouts and expected artifacts into one manifest.
-3. Validate identifiers, missing dependencies, cycles, maturity and path constraints.
-4. Produce a deterministic plan for operator review.
-5. Require explicit confirmation before launching allowed commands with direct argument arrays.
-6. Capture bounded output, exit status and an execution receipt for each step.
-7. Verify declared artifacts, paths and SHA-256 hashes.
-8. Package the selected outputs into a portable archive and verify the archive inventory.
+## The product's defining modules
 
-## One orchestration core
+- **Discovery:** project type and installed toolchain inventory.
+- **Manifest:** versioned project/target/step contract.
+- **Planner:** deterministic topological order, cycle and unresolved-edge detection.
+- **Execution Broker:** direct argv, explicit approval, bounded output and timeouts.
+- **Receipt:** per-step command outcome, exit code and timing.
+- **Artifact Verifier:** expected paths, traversal/symlink defenses and SHA-256 evidence.
+- **Packager:** secret exclusions, inventory, portable archive and self-verification.
+- **Desktop / CLI:** views and commands over the same services.
 
-- **Discovery:** owns project and toolchain detection.
-- **Manifest and graph model:** own target declarations, dependency identity and deterministic ordering.
-- **Policy and planner:** own maturity, command safety, timeouts and approval eligibility.
-- **Executor:** owns bounded process launch, streaming output and exit results.
-- **Receipt and artifact verifier:** own run evidence, path/symlink checks and hash validation.
-- **Packager:** owns exclusions, inventory, archive creation and self-verification.
-- **CLI and Tk workbench:** are entry points over these same services; the legacy launcher remains a compatibility route, not a second product.
+## Canonical implementation authority
 
-## Integration rules
+- [Architecture](docs/ARCHITECTURE.md) — service ownership, execution and cache boundaries.
+- [Documentation index](docs/README.md) — workflow, quality and release navigation.
+- [Unified application](docs/UNIFIED-APPLICATION.md) — CLI/desktop integration.
+- [Manifest schema](schemas/builder-upt.project.v1.schema.json) and root `builder-upt.json` — project contract.
 
-- The manifest is the project contract; discovery may propose it but must not silently authorize execution.
-- The dependency graph is canonical and deterministic; GUI and CLI must not calculate separate plans.
-- Execute direct argument arrays, enforce per-step timeouts and block shell launchers unless an explicitly reviewed adapter permits them.
-- Keep project outputs and external tool caches outside protected source paths where configured.
-- Validate every expected artifact and reject path traversal or symlink escape.
-- Separate plan acceptance, command start, process success, artifact verification and package success.
-- Reuse the shared manifest, graph, policy and receipt modules before creating another build path.
+## Safety and integrity invariants
 
-## Acceptance gates
+The planner never launches processes. Execution requires explicit operator confirmation and direct argument arrays. Per-step timeouts and bounded output are mandatory. Artifact paths are checked against traversal and symlink escape. A package is successful only after its contents and hashes pass self-verification.
 
-- Duplicate IDs, missing dependencies, cycles and unsupported toolchains are reported before execution.
-- The same manifest produces the same plan in CLI and GUI.
-- No command runs without the documented approval gate.
-- Timeouts and bounded output are enforced for every executed step.
-- Receipts identify each step, command result and artifact evidence.
-- Packaging excludes configured secrets, validates hashes and passes archive self-verification.
-- Self-build uses the same pipeline as projects orchestrated by Builder-UPT.
+## Verification
 
-## Product boundary
-
-Builder-UPT is a local build orchestrator. It does not install arbitrary external toolchains or guarantee that every detected project can be built; target maturity, platform availability and exact CI evidence remain explicit.
+Use `python -m compileall -q builder_upt desktop packaging`, `python -m pytest`, `builder-upt doctor` and the documented self-build plan/build path. Platform/toolchain maturity is assessed per target; discovery does not imply support.
