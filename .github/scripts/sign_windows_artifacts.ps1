@@ -82,6 +82,16 @@ try {
         throw "The certificate does not include the Code Signing EKU (1.3.6.1.5.5.7.3.3)."
     }
 
+    $securePassword = ConvertTo-SecureString $certificatePassword -AsPlainText -Force
+    $importedCertificates = @(Import-PfxCertificate -FilePath $certificatePath -CertStoreLocation Cert:\CurrentUser\My -Password $securePassword -ErrorAction Stop)
+    $signingCertificate = $importedCertificates |
+        Where-Object { $_.HasPrivateKey -and $_.Thumbprint -eq $certificate.Thumbprint } |
+        Select-Object -First 1
+    if (-not $signingCertificate) {
+        throw "The publisher certificate could not be imported into the temporary current-user certificate store."
+    }
+    $signingThumbprint = $signingCertificate.Thumbprint
+
     $signTool = Get-Command signtool.exe -ErrorAction SilentlyContinue
     if ($signTool) {
         $signToolPath = $signTool.Source
@@ -101,7 +111,7 @@ try {
 
     foreach ($file in $resolvedFiles) {
         Write-Host ("AUTHENTICODE_SIGNING=STARTED file=" + [IO.Path]::GetFileName($file))
-        & $signToolPath sign /fd SHA256 /tr $timestampUrl /td SHA256 /f $certificatePath /p $certificatePassword $file
+        & $signToolPath sign /fd SHA256 /tr $timestampUrl /td SHA256 /s My /sha1 $signingThumbprint $file
         if ($LASTEXITCODE -ne 0) {
             throw ("signtool sign failed for " + [IO.Path]::GetFileName($file) + " (exit " + $LASTEXITCODE + ").")
         }
@@ -120,6 +130,9 @@ try {
     }
 }
 finally {
+    if ($signingThumbprint) {
+        Remove-Item -LiteralPath ("Cert:\CurrentUser\My\" + $signingThumbprint) -Force -ErrorAction SilentlyContinue
+    }
     if (Test-Path -LiteralPath $certificatePath) {
         Remove-Item -LiteralPath $certificatePath -Force -ErrorAction SilentlyContinue
     }
