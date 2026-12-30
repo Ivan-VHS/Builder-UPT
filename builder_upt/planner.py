@@ -15,6 +15,8 @@ def resolve_order(steps: list[dict[str, Any]]) -> list[str]:
     """Return a stable O(V+E) dependency-first order without executing commands."""
     if not isinstance(steps, list) or not steps:
         raise PlanError("BUILDER-E005 no build steps supplied")
+    if len(steps) > 512:
+        raise PlanError("BUILDER-E007 target exceeds the 512-step planning limit")
 
     identifiers: list[str] = []
     position_by_id: dict[str, int] = {}
