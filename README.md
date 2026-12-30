@@ -165,7 +165,8 @@ On Linux/macOS, PyInstaller builds are available from the platform-native releas
 ## CI and release workflow
 
 - `.github/workflows/ci.yml` runs unit tests, compile checks, CLI smoke tests on Windows/Linux/macOS and Python 3.11–3.13, plus a real CMake integration build.
-- `.github/workflows/release.yml` runs on `v*` tags. Native runners build Windows EXE + Setup, Linux standalone binaries, and a macOS app bundle + CLI. The workflow uploads the artifacts and creates a **draft** GitHub Release for review.
+- `.github/workflows/release.yml` runs on `v*` tags. Native runners build Windows EXE + Setup, Linux standalone binaries, and a macOS app bundle + CLI. Windows EXE/Setup files are Authenticode-signed when publisher secrets are configured and receive GitHub artifact provenance attestations. The workflow uploads the artifacts and creates a **draft** GitHub Release for review.
+- [Windows release trust](docs/RELEASE_TRUST.md) explains publisher-certificate setup, signature checks, GitHub attestation verification, and SmartScreen limitations.
 - A stable release should be published only after clean-machine installation checks and platform release evidence are reviewed.
 
 ## Workbench experience
@@ -187,6 +188,8 @@ On Linux/macOS, PyInstaller builds are available from the platform-native releas
 - Common build caches are redirected to the per-user cache directory where supported by the toolchain.
 - Expected output paths are checked against absolute paths, traversal, and symlink escape.
 - Portable packaging omits common secrets, private keys, VCS data, and generated caches.
+- Windows release signatures are produced only with an externally supplied publisher certificate; the certificate and password are never stored in the repository.
+- GitHub provenance attestations and SHA-256 checksums let consumers verify origin and integrity; neither is a malware verdict or an antivirus bypass.
 
 A compiler or project's own build system may still modify files in the source checkout, invoke plugins, or execute arbitrary code. Review untrusted manifests and source code, and use disposable isolated workers for untrusted projects. See [SECURITY.md](SECURITY.md).
 
