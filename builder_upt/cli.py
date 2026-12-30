@@ -83,9 +83,16 @@ def _cmd_build(args: argparse.Namespace) -> int:
     return 0
 
 def _cmd_package(args: argparse.Namespace) -> int:
-    source = Path(args.source).expanduser().resolve()
-    output_dir = (Path(args.output).expanduser().resolve() if args.output else
-                  default_cache_root() / "Builder-UPT" / "packages")
+    source = Path(args.source).expanduser()
+    if source.is_symlink():
+        raise BuilderError("Package source must not be a symbolic link")
+    output_dir = (
+        Path(args.output).expanduser()
+        if args.output
+        else default_cache_root() / "Builder-UPT" / "packages"
+    )
+    if output_dir.is_symlink():
+        raise BuilderError("Package output directory must not be a symbolic link")
     def safe_label(value: str, fallback: str) -> str:
         label = re.sub(r"[^A-Za-z0-9._-]+", "-", value.strip()).strip(".-_")
         if not label or label in {".", ".."}:
