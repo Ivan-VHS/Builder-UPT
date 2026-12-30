@@ -10,7 +10,7 @@ Builder-UPT does **not** compile source code itself and does **not** sandbox an 
 
 1. **Project discovery** — identifies common CMake, Cargo, .NET, Go, Python, Node, Java and Make projects and inventories local tools.
 2. **Manifest contract** — strict `builder-upt.project.v1` JSON with bounded file size, unique JSON keys, canonical identifiers, bounded targets/steps/argv, explicit dependencies, bounded timeouts and canonical relative artifact paths.
-3. **Planner** — stable Kahn topological sort in O(V+E), duplicate/missing/self-edge rejection, cycle detection and immutable plan data with a canonical SHA-256 plan fingerprint. It never launches commands.
+3. **Planner** — stable heap-prioritized Kahn topological sort in O((V+E) log V), duplicate/missing/self-edge rejection, cycle detection and immutable plan data with a canonical SHA-256 plan fingerprint. It never launches commands.
 4. **Execution broker** — local direct-argv execution, shell launchers blocked by default, explicit confirmation, an allowlisted child environment, per-output exclusive lock, bounded streaming logs, per-step timeout and process-tree termination.
 5. **Artifact evidence** — declared output paths are cleared before their producing step, validated against traversal/symlink escape, checked for presence and SHA-256 hashed. Old outputs cannot satisfy a new build.
 6. **Receipts** — a run UUID, plan fingerprint, step outcomes, artifact hashes and a self-checksum are atomically written. A receipt checksum detects accidental changes; it is not a digital signature or proof of who created the receipt.
