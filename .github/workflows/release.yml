@@ -43,7 +43,7 @@ jobs:
           foreach ($File in $Required) { if (-not (Test-Path $File)) { throw "Missing release file: $File" } }
           & "dist\builder-upt.exe" --version
           if ($LASTEXITCODE -ne 0) { throw "CLI smoke test failed" }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Builder-UPT-windows-x64
           path: |
@@ -75,7 +75,7 @@ jobs:
           dist/builder-upt --version
           tar -czf dist/Builder-UPT-linux-x64.tar.gz -C dist Builder-UPT builder-upt
           sha256sum dist/Builder-UPT-linux-x64.tar.gz > dist/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Builder-UPT-linux-x64
           path: |
@@ -106,7 +106,7 @@ jobs:
           dist/builder-upt --version
           ditto -c -k --sequesterRsrc --keepParent dist/Builder-UPT.app dist/Builder-UPT-macos-app.zip
           shasum -a 256 dist/Builder-UPT-macos-app.zip dist/builder-upt > dist/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Builder-UPT-macos
           path: |
