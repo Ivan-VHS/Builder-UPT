@@ -18,9 +18,9 @@ test = ["pytest>=8.0"]
 freeze = ["pyinstaller>=6.0"]
 
 [project.scripts]
-builder-upt = "builder_upt.cli:main"
+builder-upt = "builder_upt.application:main"
 builder-upt-gui = "desktop.builder_upt:main"
-builder-upt-mcp = "builder_upt.mcp_server:main"
+builder-upt-cli = "builder_upt.cli:main"
 
 [tool.setuptools]
 packages = ["builder_upt", "desktop"]
