@@ -8,6 +8,10 @@ Builder-UPT is a local Python build orchestrator with a native desktop workbench
 
 ## Build pipeline
 
+![Builder-UPT controlled build pipeline diagram](BUILDER_UPT_PIPELINE.svg)
+
+This is an architecture diagram, not a screenshot of the running application.
+
 ```mermaid
 flowchart LR
   A[Project directory] --> B[Discovery and toolchain inventory]
