@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 
 import pytest
 
@@ -135,3 +136,12 @@ def test_artifact_reserved_and_prefix_conflict_paths_are_rejected(tmp_path):
     with pytest.raises(SafetyError, match="reserved"):
         validate_relative_artifact_name("builder-upt-receipt.json")
     assert validate_relative_artifact_name("release/app.bin") == "release/app.bin"
+
+
+
+def test_build_environment_disables_user_and_system_git_configuration():
+    env = clean_environment({"PATH": "/usr/bin", "HOME": "/home/test"})
+    assert env["GIT_CONFIG_NOSYSTEM"] == "1"
+    assert env["GIT_CONFIG_SYSTEM"] == os.devnull
+    assert env["GIT_CONFIG_GLOBAL"] == os.devnull
+    assert env["GIT_TERMINAL_PROMPT"] == "0"
