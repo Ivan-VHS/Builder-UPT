@@ -12,7 +12,7 @@ _PLAN_SCHEMA = "builder-upt.build-plan.v1"
 
 
 def resolve_order(steps: list[dict[str, Any]]) -> list[str]:
-    """Return a stable O(V+E) dependency-first order without executing commands."""
+    """Return a stable heap-prioritized dependency-first order in O((V+E) log V) without executing commands."""
     if not isinstance(steps, list) or not steps:
         raise PlanError("BUILDER-E005 no build steps supplied")
     if len(steps) > 512:
