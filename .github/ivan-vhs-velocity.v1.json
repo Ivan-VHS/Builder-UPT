@@ -1,0 +1,80 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Ivan-VHS/Builder-UPT/main/schemas/ivan-vhs-velocity-profile.v1.schema.json",
+  "schema": "ivan-vhs.velocity-profile.v1",
+  "version": 1,
+  "project": {
+    "id": "builder-upt",
+    "repository": "Ivan-VHS/Builder-UPT",
+    "role": "Manifest-driven multi-toolchain build orchestrator, deterministic planning, bounded execution, receipts and release packaging.",
+    "primary_lane": "Developer Tooling & Build Orchestration"
+  },
+  "style": {
+    "signature": "Ivan-VHS / VHS Signal Architect",
+    "operating_mode": [
+      "high-agency",
+      "builder-first",
+      "low-ceremony",
+      "evidence-led",
+      "reversible-by-default"
+    ],
+    "code": "Human-written Python, explicit types and errors, direct flow, clear ownership; avoid framework layering and template sludge.",
+    "visual": "Black/graphite, white and signal-yellow; precise hierarchy, restrained VHS texture, low visual noise.",
+    "interaction": "One desktop workbench and CLI over the same modules; keyboard-first, streaming feedback, visible plan and one clear execution action."
+  },
+  "autonomy": {
+    "default_required_approvals_for_routine_changes": 0,
+    "do_not_forge_github_reviews": true,
+    "fast_lane": {
+      "enabled": true,
+      "opt_in_marker": "[VHS-FASTLANE]",
+      "label": "vhs:auto-merge",
+      "merge_method": "squash",
+      "requires_same_repository_branch": true,
+      "requires_all_workflows_success": true,
+      "requires_all_check_runs_success": true,
+      "docs_only": true,
+      "allowed_prefixes": [
+        "docs/"
+      ],
+      "allowed_root_files": [
+        "README.md",
+        "README.ru.md",
+        "README.uk.md",
+        "README.zh-CN.md",
+        "CHANGELOG.md"
+      ],
+      "blocked_prefixes": [
+        ".github/",
+        "builder_upt/",
+        "tests/",
+        "schemas/",
+        "packaging/",
+        "security/",
+        "pyproject.toml",
+        "builder-upt.json"
+      ],
+      "max_changed_files": 25,
+      "max_changed_lines": 500
+    },
+    "human_review_required_for": [
+      "Argument-vector validation, shell-launcher policy and environment isolation.",
+      "Path traversal, symlink containment, secret filtering and archive packaging.",
+      "Timeouts, output bounds, receipts and artifact-integrity verification."
+    ]
+  },
+  "delivery": {
+    "build_orchestrator": "Builder-UPT",
+    "manifest": "builder-upt.json",
+    "fast_feedback": [
+      "python -m compileall -q builder_upt desktop packaging",
+      "python -m pytest -q",
+      "builder-upt doctor"
+    ],
+    "verification_status": "partial-unverified-on-this-run"
+  },
+  "boundaries": [
+    "The GUI and CLI must remain entry points over one shared implementation.",
+    "A build plan is not authorization; execution keeps its explicit user confirmation.",
+    "Use isolated per-project cache directories and verify output artifacts before packaging."
+  ]
+}

@@ -1,0 +1,215 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Ivan-VHS Velocity Profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "version",
+    "project",
+    "style",
+    "autonomy",
+    "delivery",
+    "boundaries"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema": {
+      "const": "ivan-vhs.velocity-profile.v1"
+    },
+    "version": {
+      "const": 1
+    },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "repository",
+        "role",
+        "primary_lane"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1
+        },
+        "primary_lane": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "style": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "signature",
+        "operating_mode",
+        "code",
+        "visual",
+        "interaction"
+      ],
+      "properties": {
+        "signature": {
+          "type": "string"
+        },
+        "operating_mode": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "code": {
+          "type": "string"
+        },
+        "visual": {
+          "type": "string"
+        },
+        "interaction": {
+          "type": "string"
+        }
+      }
+    },
+    "autonomy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_required_approvals_for_routine_changes",
+        "do_not_forge_github_reviews",
+        "fast_lane",
+        "human_review_required_for"
+      ],
+      "properties": {
+        "default_required_approvals_for_routine_changes": {
+          "const": 0
+        },
+        "do_not_forge_github_reviews": {
+          "const": true
+        },
+        "fast_lane": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "opt_in_marker",
+            "label",
+            "merge_method",
+            "requires_same_repository_branch",
+            "requires_all_workflows_success",
+            "requires_all_check_runs_success",
+            "docs_only",
+            "allowed_prefixes",
+            "allowed_root_files",
+            "blocked_prefixes",
+            "max_changed_files",
+            "max_changed_lines"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "opt_in_marker": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "merge_method": {
+              "enum": [
+                "squash"
+              ]
+            },
+            "requires_same_repository_branch": {
+              "type": "boolean"
+            },
+            "requires_all_workflows_success": {
+              "type": "boolean"
+            },
+            "requires_all_check_runs_success": {
+              "type": "boolean"
+            },
+            "docs_only": {
+              "type": "boolean"
+            },
+            "allowed_prefixes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "allowed_root_files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "blocked_prefixes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "max_changed_files": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_changed_lines": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "human_review_required_for": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "delivery": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "build_orchestrator",
+        "manifest",
+        "fast_feedback",
+        "verification_status"
+      ],
+      "properties": {
+        "build_orchestrator": {
+          "type": "string"
+        },
+        "manifest": {
+          "type": "string"
+        },
+        "fast_feedback": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "verification_status": {
+          "type": "string"
+        }
+      }
+    },
+    "boundaries": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
