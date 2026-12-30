@@ -192,9 +192,6 @@ def _run_plan_locked(
         (output_root / cache_name).mkdir(parents=True, exist_ok=True)
 
     # Validate declared output paths before any command is allowed to run.
-    if cancel_event is not None and cancel_event.is_set():
-        fail("Build cancelled before artifact verification", status="cancelled")
-
     for step in plan.ordered_steps:
         for relative in step.expected_artifacts:
             validate_relative_artifact(output_root, relative)
@@ -251,6 +248,9 @@ def _run_plan_locked(
             fail(f"Step {step.step_id} timed out after {step.timeout_seconds} seconds")
         if outcome["exit_code"] != 0:
             fail(f"Step {step.step_id} failed with exit code {outcome['exit_code']}")
+
+    if cancel_event is not None and cancel_event.is_set():
+        fail("Build cancelled before artifact verification", status="cancelled")
 
     for step in plan.ordered_steps:
         for relative in step.expected_artifacts:
