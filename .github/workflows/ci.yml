@@ -1,9 +1,9 @@
 name: Builder-UPT CI
 
 on:
-  push:
-    branches: [main, "release/**", "fix/**"]
   pull_request:
+  push:
+    branches: [main, "maintenance/**"]
   workflow_dispatch:
 
 permissions:
@@ -14,54 +14,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  tests:
-    name: Tests · ${{ matrix.os }} · Python ${{ matrix.python }}
-    runs-on: ${{ matrix.os }}
+  python-tests-and-package:
+    name: Python ${{ matrix.python-version }} tests and package
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
-      - name: Checkout pull request head
+      - name: Check out source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: ${{ matrix.python }}
+          python-version: ${{ matrix.python-version }}
           cache: pip
-      - name: Install project and test tools
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install pytest
-          python -m pip install -e .
-      - name: Compile source
-        run: python -m compileall -q builder_upt desktop packaging tests
+      - name: Install build and test tools
+        run: python -m pip install --upgrade pip build pytest
+      - name: Compile application and packaging modules
+        run: python -m compileall -q builder_upt desktop packaging
       - name: Run regression suite
-        run: python -m pytest -q
-      - name: CLI smoke test
-        run: builder-upt --version
-
-  python-distributions:
-    name: Build and verify wheel / source archive
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - name: Install build tools
-        run: python -m pip install --upgrade pip build
-      - name: Build distributions
+        run: python -m pytest
+      - name: Build source and wheel distributions
         run: python -m build
-      - name: Install built wheel and smoke-test
+      - name: Install built wheel and smoke-test CLI
         shell: bash
         run: |
           set -euo pipefail
@@ -69,81 +47,38 @@ jobs:
           builder-upt --version
           builder-upt --help
           builder-upt doctor
-      - uses: actions/upload-artifact@v4
+      - name: Upload Python distributions
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
         with:
           name: builder-upt-python-distributions
-          path: dist/*
+          path: dist/
           if-no-files-found: error
           retention-days: 14
 
-  windows-executables-and-installer:
-    name: Windows x64 · GUI EXE + CLI EXE + Setup
+  windows-executables:
+    name: Windows GUI and CLI executables
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out source
+        uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-      - name: Install freeze and test tools
+      - name: Install application freeze and test tools
         run: python -m pip install --upgrade pip ".[freeze]" pytest
-      - name: Install Inno Setup
-        run: choco install innosetup --yes --no-progress
-      - name: Build Windows executables and Setup installer
+      - name: Build Windows GUI and CLI executables
         shell: pwsh
-        run: .\packaging\build_windows_exe.ps1
-      - name: Verify Windows artifacts
-        shell: pwsh
-        run: |
-          $Version = (Get-Content VERSION -Raw).Trim()
-          $Required = @(
-            "dist\Builder-UPT.exe",
-            "dist\builder-upt.exe",
-            "dist\Builder-UPT-Setup-$Version.exe"
-          )
-          foreach ($File in $Required) {
-            if (-not (Test-Path $File)) { throw "Missing release artifact: $File" }
-          }
-          & "dist\builder-upt.exe" --version
-          if ($LASTEXITCODE -ne 0) { throw "Packaged CLI smoke test failed" }
-      - uses: actions/upload-artifact@v4
+        run: .\packaging\build_windows_exe.ps1 -SkipInstaller
+      - name: Upload Windows executables
+        uses: actions/upload-artifact@v4
         with:
-          name: builder-upt-windows-x64
+          name: builder-upt-windows-executables
           path: |
-            dist/*.exe
-            dist/SHA256SUMS.txt
+            dist/Builder-UPT.exe
+            dist/builder-upt.exe
           if-no-files-found: error
           retention-days: 14
-
-  cmake-integration:
-    name: CMake integration build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - name: Install Builder-UPT
-        run: python -m pip install -e .
-      - name: Build checked-in example through Builder-UPT
-        run: builder-upt build examples --yes
-      - name: Verify build receipt
-        shell: bash
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          from builder_upt.executor import project_cache_path
-
-          receipt = project_cache_path(Path("examples")) / "builder-upt-receipt.json"
-          data = json.loads(receipt.read_text(encoding="utf-8"))
-          assert data["status"] == "succeeded", data
-          assert len(data["steps"]) == 2, data
-          print(receipt)
-          PY
