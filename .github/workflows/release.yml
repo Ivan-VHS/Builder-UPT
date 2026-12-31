@@ -117,31 +117,17 @@ jobs:
           retention-days: 14
 
   draft-release:
-    name: Assemble draft release
+    name: Assemble verified cross-platform draft release
     needs: [windows-x64, linux-x64, macos]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v8
-        with:
-          path: release-assets
-          merge-multiple: false
-      - name: Create checksums for release assets
-        run: |
-          find release-assets -type f ! -name SHA256SUMS-ALL.txt -print0 | sort -z | xargs -0 sha256sum > release-assets/SHA256SUMS-ALL.txt
-      - name: Publish draft GitHub Release
-        uses: softprops/action-gh-release@v3
-        with:
-          draft: true
-          generate_release_notes: true
-          fail_on_unmatched_files: true
-          files: |
-            release-assets/Builder-UPT-windows-x64/*.exe
-            release-assets/Builder-UPT-windows-x64/SHA256SUMS.txt
-            release-assets/Builder-UPT-linux-x64/*.tar.gz
-            release-assets/Builder-UPT-linux-x64/SHA256SUMS.txt
-            release-assets/Builder-UPT-macos/Builder-UPT-macos-app.zip
-            release-assets/Builder-UPT-macos/builder-upt
-            release-assets/SHA256SUMS-ALL.txt
+    uses: Ivan-VHS/Reaper/.github/workflows/reusable-release-bundle.yml@rebuild/release-bundle-contract-2026-12-31
+    with:
+      artifact_pattern: "Builder-UPT-*"
+      release_title: "Builder-UPT"
+      draft: true
+      prerelease: false
+      platform: "windows-x64,linux-x64,macos"
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+      attestations: write
