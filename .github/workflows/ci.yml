@@ -15,12 +15,13 @@ concurrency:
 
 jobs:
   test:
-    name: Python ${{ matrix.python-version }} tests and wheel
-    runs-on: ubuntu-latest
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }} tests and wheel
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-15]
         python-version: ["3.11", "3.12", "3.13"]
     steps:
       - name: Configure SHA-256 Git object format
