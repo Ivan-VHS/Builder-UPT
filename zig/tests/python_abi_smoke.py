@@ -27,4 +27,22 @@ assert library.ivhs_builder_upt_validate_artifact_extent(4096, 1024, 8192, ctype
 assert end.value == 5120
 assert library.ivhs_builder_upt_validate_artifact_extent(8190, 4, 8192, ctypes.byref(end)) == 2
 assert library.ivhs_builder_upt_validate_artifact_extent(0, 0, 0, ctypes.byref(end)) == 0
-print("Builder-UPT Zig ctypes ABI: OK")
+import hashlib
+import os
+import sys
+import tempfile
+
+os.environ["BUILDER_UPT_USE_ZIG_ARTIFACT_GUARD"] = "1"
+sys.path.insert(0, str(root.parent))
+from builder_upt.executor import sha256_file
+
+payload = (b"builder-upt artifact range interop\n" * 8192) + b"tail"
+with tempfile.TemporaryDirectory() as temporary:
+    artifact = Path(temporary) / "verified.bin"
+    artifact.write_bytes(payload)
+    assert sha256_file(artifact) == hashlib.sha256(payload).hexdigest()
+    empty = Path(temporary) / "empty.bin"
+    empty.write_bytes(b"")
+    assert sha256_file(empty) == hashlib.sha256(b"").hexdigest()
+
+print("Builder-UPT Zig ctypes + artifact SHA-256 host integration: OK")
