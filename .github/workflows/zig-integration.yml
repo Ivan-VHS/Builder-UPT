@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "zig/**"
+      - "builder_upt/executor.py"
       - ".github/workflows/zig-integration.yml"
   push:
     branches: [main]
@@ -33,5 +34,11 @@ jobs:
       - name: Build static library
         working-directory: zig
         run: zig build --summary all
-      - name: Verify Python ctypes interoperability
+      - name: Verify Python ctypes and artifact-hash integration
         run: python zig/tests/python_abi_smoke.py
+        env:
+          BUILDER_UPT_USE_ZIG_ARTIFACT_GUARD: "1"
+      - name: Run Builder-UPT artifact execution tests with Zig guard enabled
+        run: python -m unittest discover -s tests -p test_executor.py
+        env:
+          BUILDER_UPT_USE_ZIG_ARTIFACT_GUARD: "1"
