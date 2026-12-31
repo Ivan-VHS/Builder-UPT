@@ -119,7 +119,7 @@ jobs:
   draft-release:
     name: Assemble verified cross-platform draft release
     needs: [windows-x64, linux-x64, macos]
-    uses: Ivan-VHS/Reaper/.github/workflows/reusable-release-bundle.yml@rebuild/release-bundle-contract-2026-12-31
+    uses: Ivan-VHS/Reaper/.github/workflows/reusable-release-bundle.yml@release/reusable-bundle-v1
     with:
       artifact_pattern: "Builder-UPT-*"
       release_title: "Builder-UPT"
