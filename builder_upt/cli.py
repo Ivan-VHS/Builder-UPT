@@ -12,7 +12,7 @@ from .detect import detect_project, inventory
 from .doctor import diagnostics
 from .errors import BuilderError
 from .executor import run_plan, project_cache_path, default_cache_root
-from .manifest import load_manifest, write_starter_manifest
+from .manifest import load_manifest
 from .packaging import create_portable_zip, write_checksums
 from .planner import build_plan
 from .runtime_governor import RuntimeSnapshot, heat_band, worker_budget, retry_delay_ms, POLL_INTERVAL_MS
