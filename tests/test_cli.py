@@ -14,11 +14,19 @@ def test_unconfirmed_build_does_not_create_output_directory(tmp_path):
         "schema": "builder-upt.project.v1",
         "project_id": "demo",
         "name": "Demo",
+        "version": "0.1.0",
         "targets": [
             {
                 "target_id": "local",
                 "maturity": "partial",
-                "steps": [{"step_id": "test", "argv": ["python", "-V"]}],
+                "steps": [
+                    {
+                        "step_id": "test",
+                        "toolchain": "python",
+                        "argv": ["python", "-V"],
+                        "dependencies": [],
+                    }
+                ],
             }
         ],
     }
