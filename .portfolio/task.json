@@ -1,13 +1,14 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+  "task_id": "2027-01-01-application-modularization",
   "repository": "Ivan-VHS/Builder-UPT",
-  "contribution": "Add a reproducible, reviewed DAK Anthem build and artifact-receipt contract that binds toolchain versions, target architecture/class, exact profile status, timeouts, output hashes and verification evidence.",
+  "contribution": "Establish a repository-specific modular application target map for Builder-UPT: keep its complete user-facing product, give each internal capability one canonical module owner, preserve APIs and all persisted user/project records, and gate legacy deletion on caller inventory, compatibility, parity and rollback evidence.",
   "deliverables": [
-    "docs/DAK_ANTHEM_REPRODUCIBLE_BUILD_PROFILE_V1.md",
-    "docs/DAK_ANTHEM_BUILD_RECEIPT_V1.schema.json",
+    "docs/APPLICATION_MODULARIZATION_V1.md",
+    "config/application-modules.v1.json",
+    ".portfolio/history/2027-01-01-dak-anthem-mobile-os-platform.json",
     ".portfolio/task.json"
   ],
-  "evidence": "Reproducible build profile and receipt schema committed to main: document 42ac759da7e67feb3609f3b304dfe634fe6229d90182dbb2cfc9fc8c3737f26c and schema bea811a994774ec6710f496ea9e9cedee8dfbb5fb6cb6a877c18ea7908b64661. No Anthem image was built in this task.",
+  "evidence": "The repository-specific module map, preservation contract and migration/cleanup gates are committed on feat/modular-apps-20270101. Previous portfolio task metadata is retained in the history archive. Source extraction, complete legacy alias inventory, parity verification and physical cleanup remain later gated phases.",
   "status": "implemented"
 }
