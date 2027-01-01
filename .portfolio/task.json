@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-engine-consolidation",
+  "task_id": "2027-01-01-hyr-zig-native-profile",
   "repository": "Ivan-VHS/Builder-UPT",
-  "contribution": "Provide a schema-valid declarative CMake/CTest build plan for the standalone HYR C17 target, including explicit configure/build/test dependencies and conservative partial maturity.",
+  "contribution": "Add a guarded native C17 plus Zig 0.17.1 build plan with explicit CTest, Zig formatting and Zig test commands; no Python execution is part of this plan.",
   "deliverables": [
-    "examples/hope-you-rise-engine.json"
+    "docs/HYR_ZIG_TOOLCHAIN_EXECUTION_PLAN_V1.md"
   ],
-  "evidence": "GitHub artifact commit 41f6fde3520787bfb94ed13659339169edae5144e17de8515ec4932d6d669a81 created examples/hope-you-rise-engine.json on the repository default branch; task manifest is updated separately. Local task CI and the global portfolio gate have not yet been observed.",
+  "evidence": "GitHub commit a5c070cf81b624b135272a9bac604460e233564c6a752d8092430f2ed597ed48 adds docs/HYR_ZIG_TOOLCHAIN_EXECUTION_PLAN_V1.md on the repository default branch. The local portfolio contribution is recorded; cross-repository Zig CI and final package verification remain pending.",
   "status": "implemented"
 }
