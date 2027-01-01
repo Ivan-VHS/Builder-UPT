@@ -1,0 +1,91 @@
+{
+  "schema": "builder-upt.hyr-replay-build-plan/v1",
+  "task_id": "2027-01-01-hyr-replay-zig-foundation",
+  "repository": "Ivan-VHS/HopeYouRise",
+  "toolchain": {
+    "zig_minimum": "0.17.1",
+    "c_standard": "c17",
+    "cmake_minimum": "3.16",
+    "python_required": false
+  },
+  "source": {
+    "root": "engine/hyr",
+    "library": "hyr",
+    "replay_codec": "engine/hyr/src/replay.c",
+    "replay_header": "engine/hyr/include/hyr/hyr_replay.h",
+    "tests": [
+      "test_hyr",
+      "test_render_plus",
+      "test_techniques",
+      "test_hyr_systems",
+      "test_hyr_texture",
+      "test_hyr_replay"
+    ]
+  },
+  "commands": [
+    {
+      "id": "zig-native-build",
+      "argv": [
+        "zig",
+        "build"
+      ],
+      "purpose": "Compile bounded HYR C17 static library for selected Zig target",
+      "mutates_workspace": true
+    },
+    {
+      "id": "zig-native-tests",
+      "argv": [
+        "zig",
+        "build",
+        "test"
+      ],
+      "purpose": "Build and run native HYR test executables",
+      "mutates_workspace": true,
+      "requires_executable_target": true
+    },
+    {
+      "id": "cmake-configure",
+      "argv": [
+        "cmake",
+        "-S",
+        "engine/hyr",
+        "-B",
+        "build/hyr",
+        "-DBUILD_TESTING=ON"
+      ],
+      "purpose": "Configure CMake fallback build",
+      "mutates_workspace": true
+    },
+    {
+      "id": "cmake-build",
+      "argv": [
+        "cmake",
+        "--build",
+        "build/hyr",
+        "--parallel"
+      ],
+      "purpose": "Compile library and native tests",
+      "mutates_workspace": true
+    },
+    {
+      "id": "cmake-ctest",
+      "argv": [
+        "ctest",
+        "--test-dir",
+        "build/hyr",
+        "--output-on-failure"
+      ],
+      "purpose": "Run CTest suite",
+      "mutates_workspace": false
+    }
+  ],
+  "guardrails": {
+    "shell_interpolation": false,
+    "execute_replay_payloads": false,
+    "run_cross_target_tests": false,
+    "report_unavailable_toolchain_as_failure": true,
+    "record_exact_source_commit": true,
+    "publish_only_after_all_required_checks_pass": true
+  },
+  "result_state": "plan-only"
+}
