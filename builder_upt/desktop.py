@@ -80,16 +80,20 @@ class BuilderWorkbench(tk.Tk):
                         font=("Cascadia Mono", 9, "bold"), padding=(10, 7))
         style.configure("TLabel", background=PANEL, foreground=TEXT)
         style.configure("Muted.TLabel", background=PANEL, foreground=MUTED)
-        style.configure("Accent.TButton", background=ACCENT, foreground="#101214", padding=(15, 10), borderwidth=0,
+        style.configure("Accent.TButton", background=ACCENT, foreground="#101214", padding=(15, 14), borderwidth=0,
                         font=("Segoe UI Semibold", 10))
         style.map("Accent.TButton", background=[("active", "#FFE27A"), ("disabled", "#645A20")])
-        style.configure("Quiet.TButton", background=PANEL_HI, foreground=TEXT, padding=(12, 9), borderwidth=0)
+        style.configure("Quiet.TButton", background=PANEL_HI, foreground=TEXT, padding=(12, 13), borderwidth=0)
         style.map("Quiet.TButton", background=[("active", "#29323B")])
-        style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT, rowheight=36,
+        style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT, rowheight=40,
                         borderwidth=0, font=("Segoe UI", 9))
         style.configure("Treeview.Heading", background=PANEL_HI, foreground=MUTED, relief="flat",
                         padding=(10, 8), font=("Segoe UI Semibold", 9))
         style.map("Treeview", background=[("selected", "#3B3520")], foreground=[("selected", TEXT)])
+        style.configure("TEntry", padding=(11, 11), fieldbackground="#0B0E11",
+                        foreground=TEXT, insertcolor=ACCENT)
+        style.configure("TCombobox", padding=(11, 11), fieldbackground="#0B0E11",
+                        foreground=TEXT, arrowcolor=ACCENT)
 
     def _card(self, parent: tk.Widget, title: str) -> ttk.Frame:
         frame = ttk.Frame(parent, style="Foundry.Glass.TFrame", padding=14)
