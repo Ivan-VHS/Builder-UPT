@@ -69,7 +69,15 @@ class BuilderWorkbench(tk.Tk):
         style.theme_use("clam")
         style.configure(".", background=BG, foreground=TEXT, font=("Segoe UI", 10))
         style.configure("TFrame", background=BG)
-        style.configure("Panel.TFrame", background=PANEL)
+        style.configure("Panel.TFrame", background=PANEL, relief="solid", borderwidth=1)
+        style.configure("Foundry.Glass.TFrame", background=PANEL_HI,
+                        relief="solid", borderwidth=1, padding=(15, 12))
+        style.configure("Foundry.Inset.TFrame", background="#080A0C",
+                        relief="sunken", borderwidth=1, padding=(11, 9))
+        style.configure("Foundry.Metric.TLabel", background=PANEL, foreground=ACCENT,
+                        font=("Cascadia Mono", 18, "bold"))
+        style.configure("Foundry.Status.TLabel", background=PANEL_HI, foreground=ACCENT,
+                        font=("Cascadia Mono", 9, "bold"), padding=(10, 7))
         style.configure("TLabel", background=PANEL, foreground=TEXT)
         style.configure("Muted.TLabel", background=PANEL, foreground=MUTED)
         style.configure("Accent.TButton", background=ACCENT, foreground="#101214", padding=(15, 10), borderwidth=0,
@@ -77,13 +85,14 @@ class BuilderWorkbench(tk.Tk):
         style.map("Accent.TButton", background=[("active", "#FFE27A"), ("disabled", "#645A20")])
         style.configure("Quiet.TButton", background=PANEL_HI, foreground=TEXT, padding=(12, 9), borderwidth=0)
         style.map("Quiet.TButton", background=[("active", "#29323B")])
-        style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT, rowheight=29,
+        style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT, rowheight=36,
                         borderwidth=0, font=("Segoe UI", 9))
-        style.configure("Treeview.Heading", background=PANEL_HI, foreground=MUTED, relief="flat", font=("Segoe UI Semibold", 9))
+        style.configure("Treeview.Heading", background=PANEL_HI, foreground=MUTED, relief="flat",
+                        padding=(10, 8), font=("Segoe UI Semibold", 9))
         style.map("Treeview", background=[("selected", "#3B3520")], foreground=[("selected", TEXT)])
 
     def _card(self, parent: tk.Widget, title: str) -> ttk.Frame:
-        frame = ttk.Frame(parent, style="Panel.TFrame", padding=14)
+        frame = ttk.Frame(parent, style="Foundry.Glass.TFrame", padding=14)
         ttk.Label(frame, text=title, foreground=ACCENT, font=("Segoe UI Semibold", 9)).pack(anchor="w", pady=(0, 10))
         return frame
 
