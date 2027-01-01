@@ -1,0 +1,63 @@
+{
+  "schema": "builder-upt.project.v1",
+  "project_id": "rift-warden",
+  "name": "Rift Warden — DAK Native Fusion",
+  "version": "1.0.0",
+  "description": "Reproducible configure, build and test plan for the DAK desktop bundle containing the C11 orbital simulation and Qt Rift Warden host. Experimental until the output is built and verified on each target platform.",
+  "targets": [
+    {
+      "target_id": "desktop-release",
+      "maturity": "experimental",
+      "steps": [
+        {
+          "step_id": "configure",
+          "dependencies": [],
+          "toolchain": "cmake",
+          "argv": [
+            "-S",
+            "src/desktop-native",
+            "-B",
+            "build/rift-warden",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DBUILD_TESTING=ON"
+          ],
+          "timeout_seconds": 300
+        },
+        {
+          "step_id": "build",
+          "dependencies": [
+            "configure"
+          ],
+          "toolchain": "cmake",
+          "argv": [
+            "--build",
+            "build/rift-warden",
+            "--target",
+            "dak-desktop",
+            "rift_warden",
+            "aether_relay",
+            "--parallel"
+          ],
+          "expected_artifacts": [
+            "build/rift-warden/release/bin/rift_warden",
+            "build/rift-warden/release/bin/aether_relay"
+          ],
+          "timeout_seconds": 1800
+        },
+        {
+          "step_id": "test",
+          "dependencies": [
+            "build"
+          ],
+          "toolchain": "ctest",
+          "argv": [
+            "--test-dir",
+            "build/rift-warden",
+            "--output-on-failure"
+          ],
+          "timeout_seconds": 900
+        }
+      ]
+    }
+  ]
+}
