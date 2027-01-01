@@ -57,6 +57,21 @@ def safe_output_root(cache_root: Path, project: Path, explicit: Path | None = No
     return base
 
 
+def _portable_windows_segment(segment: str) -> bool:
+    """Reject path segments that become aliases or streams on Windows hosts."""
+    if not segment or segment.endswith((".", " ")):
+        return False
+    if any(ord(character) < 32 or ord(character) == 127 or character in '<>:"|?*' for character in segment):
+        return False
+
+    device_name = segment.split(".", 1)[0].rstrip(" ").upper()
+    if device_name in {"CON", "PRN", "AUX", "NUL"}:
+        return False
+    if len(device_name) == 4 and device_name[:3] in {"COM", "LPT"} and device_name[3] in "123456789":
+        return False
+    return True
+
+
 def validate_relative_artifact(root: Path, relative: str) -> Path:
     if not isinstance(relative, str) or not relative or relative != relative.strip():
         raise SafetyError("Artifact path must be a non-empty canonical relative path")
@@ -68,7 +83,7 @@ def validate_relative_artifact(root: Path, relative: str) -> Path:
         or windows_raw.is_absolute()
         or windows_raw.drive
         or any(part in ("", ".", "..") for part in relative.split("/"))
-        or any(ord(character) < 32 or ord(character) == 127 for character in relative)
+        or any(not _portable_windows_segment(part) for part in relative.split("/"))
     ):
         raise SafetyError(f"Artifact path must be a canonical relative path: {relative}")
     target = (root / raw).resolve()
