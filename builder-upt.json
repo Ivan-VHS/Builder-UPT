@@ -2,7 +2,7 @@
   "schema": "builder-upt.project.v1",
   "project_id": "builder-upt",
   "name": "Builder-UPT",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Self-build manifest for Builder-UPT. Tests and wheel packaging run only after explicit local confirmation.",
   "targets": [
     {
@@ -38,7 +38,7 @@
             "{output}/wheelhouse"
           ],
           "expected_artifacts": [
-            "wheelhouse/builder_upt-1.0.0-py3-none-any.whl"
+            "wheelhouse/builder_upt-1.1.0-py3-none-any.whl"
           ],
           "timeout_seconds": 1800
         }
