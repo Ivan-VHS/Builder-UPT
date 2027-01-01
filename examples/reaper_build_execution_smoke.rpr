@@ -1,0 +1,32 @@
+import "../reaper-migration/build_execution.v1.rpr" as builder
+
+make step := builder["build_step"](
+    "compile-core", "cmake", ["--build", "build", "--parallel", "4"],
+    "project", 600, false
+)
+assert(step[0], "direct-argv CMake step is admitted")
+assert(not builder["build_step"]("bad", "shell", ["echo", "x"], "project", 30, false)[0], "unknown tools are rejected")
+assert(not builder["build_step"]("bad", "cmake", ["--build"], "../outside", 30, false)[0], "path traversal is rejected")
+assert(not builder["build_step"]("bad", "make", ["all"], "project", 3600, false)[0], "timeouts above the bound are rejected")
+assert(not builder["build_step"]("bad", "make", ["all"], "project", 60, true)[0], "shell launchers are forbidden")
+
+make plan := builder["execution_plan"]([step[1]], "release-build-1", true)
+assert(plan[0], "reviewed build plan validates")
+assert(not builder["execution_request"](plan[1], false, true)[0], "explicit approval is required")
+assert(not builder["execution_request"](plan[1], true, false)[0], "execution must remain in local session")
+make action := builder["execution_request"](plan[1], true, true)
+assert(action[0] and action[1][0] == "reaper.web.host-action.v1", "approved plan becomes a bounded host action")
+assert(action[1][5] == "direct-argv-no-shell", "native executor receives explicit no-shell policy")
+
+make receipt := builder["validate_receipt"](plan[1], [
+    "builder_upt.execution-receipt.v1", "release-build-1", "run:001",
+    42, 16384, true, "artifacts verified"
+])
+assert(receipt[0], "execution receipt matches its plan")
+make oversized_receipt := builder["validate_receipt"](plan[1], [
+    "builder_upt.execution-receipt.v1", "release-build-1", "run:002",
+    42, 2000000, true, "oversized output"
+])
+assert(not oversized_receipt[0], "unbounded execution output is rejected")
+
+emit "Builder-UPT Reaper build execution checks passed"
