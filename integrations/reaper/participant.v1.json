@@ -1,0 +1,65 @@
+{
+  "schema": "ivan-vhs.reaper-participant.v1",
+  "version": 1,
+  "repository": "Ivan-VHS/Builder-UPT",
+  "repository_id": "builder-upt",
+  "coordinator": "Ivan-VHS/Reaper",
+  "coordinator_entrypoint": "reaper/portfolio_gateway.rpr",
+  "portfolio_registry": "ecosystem/portfolio.v1.json",
+  "protocol": "ivan-vhs.reaper-peer.v1",
+  "adapter_entrypoint": "integrations/reaper/adapter.rpr",
+  "conformance_entrypoint": "integrations/reaper/tests/adapter_conformance.rpr",
+  "role": "Build planning, bounded toolchain execution, artifact verification and release packaging",
+  "domain_authority": "This repository remains the authoritative owner of its domain implementation and data.",
+  "state": "contract-only",
+  "discovery_mode": "metadata-only",
+  "execution_enabled": false,
+  "default_effects": "deny",
+  "capabilities": [
+    {
+      "operation": "build.project.inspect",
+      "summary": "Discover project structure and installed toolchains.",
+      "provider": "builder-upt",
+      "required_effects": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "operation": "build.plan.validate",
+      "summary": "Validate targets, dependencies, cycles and execution limits.",
+      "provider": "builder-upt",
+      "required_effects": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "operation": "build.execute",
+      "summary": "Execute a reviewed build plan with fixed argv and bounded output.",
+      "provider": "builder-upt",
+      "required_effects": [
+        "process.execute",
+        "filesystem.read",
+        "artifact.write",
+        "operator.approval"
+      ]
+    },
+    {
+      "operation": "build.artifact.verify",
+      "summary": "Verify expected outputs, paths and content hashes.",
+      "provider": "builder-upt",
+      "required_effects": [
+        "filesystem.read"
+      ]
+    },
+    {
+      "operation": "build.release.package",
+      "summary": "Create and verify a portable release archive.",
+      "provider": "builder-upt",
+      "required_effects": [
+        "filesystem.read",
+        "filesystem.write",
+        "artifact.write"
+      ]
+    }
+  ]
+}
