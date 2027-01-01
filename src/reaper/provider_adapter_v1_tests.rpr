@@ -1,0 +1,15 @@
+import "provider_adapter_v1.rpr" as adapter
+make descriptor := adapter["provider_descriptor"]()
+assert(descriptor["provider_id"] == "builder-upt")
+assert(descriptor["qualification_status"] == "pending_native_execution")
+assert(adapter["provider_call"]("unknown.operation", []) == ["ERR", "BUILDER_UPT_PROVIDER_UNKNOWN_OPERATION"])
+# Every registered operation must be recognized and reject wrong arity before invoking project code.
+assert(adapter["provider_call"]("build.toolchain-diagnostics", [null]) == ["ERR", "BUILDER_UPT_PROVIDER_ARGUMENT_COUNT"])
+assert(adapter["provider_call"]("build.plan", [null, null, null, null]) == ["ERR", "BUILDER_UPT_PROVIDER_ARGUMENT_COUNT"])
+assert(adapter["provider_call"]("build.plan-order", [null, null]) == ["ERR", "BUILDER_UPT_PROVIDER_ARGUMENT_COUNT"])
+assert(adapter["provider_call"]("build.command-validate", [null, null]) == ["ERR", "BUILDER_UPT_PROVIDER_ARGUMENT_COUNT"])
+assert(adapter["provider_call"]("build.execute", [null, null, null, null]) == ["ERR", "BUILDER_UPT_CONFIRMATION_ARGUMENT_REQUIRED"])
+assert(adapter["provider_call"]("artifact.native-inspect", [null, null]) == ["ERR", "BUILDER_UPT_PROVIDER_ARGUMENT_COUNT"])
+assert(adapter["provider_call"]("artifact.receipt-verify", [null, null]) == ["ERR", "BUILDER_UPT_PROVIDER_ARGUMENT_COUNT"])
+assert(adapter["provider_call"]("artifact.package", [null, null, null, null]) == ["ERR", "BUILDER_UPT_CONFIRMATION_ARGUMENT_REQUIRED"])
+emit "Builder-UPT Reaper provider adapter tests: PASS"
