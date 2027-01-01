@@ -1,0 +1,53 @@
+{
+  "schema": "ivhs.chatgpt-motion-profile.v1",
+  "profile_version": "1.0.0",
+  "repository": "Ivan-VHS/Builder-UPT",
+  "product_role": "build_release_pipeline_visualization",
+  "purpose": "Create accurate motion explainers for local project discovery, reviewed build plans, bounded execution, artifact verification and portable packaging.",
+  "handoff": {
+    "generation_surface": "ChatGPT user interface",
+    "invocation": "manual_copy_paste_and_manual_download",
+    "direct_chatgpt_api_assumed": false,
+    "credentials": "none stored in repository"
+  },
+  "motion_outputs": {
+    "gif": "one build-plan or verification status loop (4–8 seconds)",
+    "video": "end-to-end build and release workflow tours (20–60 seconds)"
+  },
+  "visual_direction": {
+    "style": "precise engineering pipeline animation, clean build graph, terminal/workbench visuals, calm status transitions",
+    "palette": [
+      "graphite",
+      "white",
+      "signal yellow",
+      "status colors only when evidence-backed"
+    ],
+    "continuity_invariants": [
+      "Distinguish project inspection, plan validation, execution, artifact verification and packaging as separate states.",
+      "Show success only when backed by an actual execution receipt and artifact hash.",
+      "Do not imply a reviewed build plan makes untrusted third-party build scripts safe.",
+      "Keep paths, toolchain versions, exit codes and checksums tied to actual logs."
+    ],
+    "exclusions": [
+      "fake successful build",
+      "fabricated exit codes",
+      "invented artifact hashes",
+      "fake release upload",
+      "claims arbitrary build scripts are safe",
+      "secret paths/tokens",
+      "unsupported toolchains"
+    ]
+  },
+  "quality_gates": [
+    "source_reference_attached",
+    "claims_verified",
+    "metadata_or_runtime_evidence_traceable",
+    "identity_and_layout_stable",
+    "no_flicker_or_unintended_motion",
+    "privacy_rights_and_provenance_review"
+  ],
+  "integration": {
+    "prompt_pack": "prompts/CHATGPT_GIF_VIDEO_PROMPTS.md",
+    "workflow": "docs/CHATGPT_GIF_VIDEO_WORKFLOW.md"
+  }
+}
