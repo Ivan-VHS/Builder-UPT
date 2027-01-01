@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import json
 import os
 import queue
 import signal
 import subprocess
+import sys
 import threading
 import time
 from collections import deque
@@ -19,6 +21,44 @@ from .safety import clean_environment, safe_output_root, validate_command, valid
 from .locking import exclusive_file_lock
 
 LogCallback = Callable[[str], None]
+
+
+
+_ZIG_ARTIFACT_LIBRARY: ctypes.CDLL | None = None
+
+
+def _zig_validate_artifact_extent(offset: int, length: int, artifact_size: int) -> bool:
+    """Check a real artifact byte window using Zig when the opt-in guard is enabled."""
+    if os.environ.get("BUILDER_UPT_USE_ZIG_ARTIFACT_GUARD") != "1":
+        return 0 <= offset <= artifact_size and 0 <= length <= artifact_size - offset
+
+    global _ZIG_ARTIFACT_LIBRARY
+    if _ZIG_ARTIFACT_LIBRARY is None:
+        root = Path(__file__).resolve().parents[1]
+        libdir = root / "zig" / "zig-out" / "lib"
+        if os.name == "nt":
+            library_path = libdir / "ivhs_builder_upt_zig.dll"
+        elif sys.platform == "darwin":
+            library_path = libdir / "libivhs_builder_upt_zig.dylib"
+        else:
+            library_path = libdir / "libivhs_builder_upt_zig.so"
+        if not library_path.is_file():
+            raise RuntimeError(f"Builder-UPT Zig artifact library is missing: {library_path}")
+        _ZIG_ARTIFACT_LIBRARY = ctypes.CDLL(str(library_path))
+        _ZIG_ARTIFACT_LIBRARY.ivhs_builder_upt_zig_abi_version.argtypes = []
+        _ZIG_ARTIFACT_LIBRARY.ivhs_builder_upt_zig_abi_version.restype = ctypes.c_uint32
+        _ZIG_ARTIFACT_LIBRARY.ivhs_builder_upt_validate_artifact_extent.argtypes = [
+            ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)
+        ]
+        _ZIG_ARTIFACT_LIBRARY.ivhs_builder_upt_validate_artifact_extent.restype = ctypes.c_uint8
+        if _ZIG_ARTIFACT_LIBRARY.ivhs_builder_upt_zig_abi_version() != 1:
+            raise RuntimeError("Unsupported Builder-UPT Zig artifact ABI version")
+
+    end = ctypes.c_uint64()
+    status = _ZIG_ARTIFACT_LIBRARY.ivhs_builder_upt_validate_artifact_extent(
+        offset, length, artifact_size, ctypes.byref(end)
+    )
+    return status == 0 and end.value == offset + length
 
 
 def default_cache_root() -> Path:
@@ -260,9 +300,16 @@ def _run_plan_locked(
                 fail(str(exc), cause=exc)
             if not artifact_path.is_file():
                 fail(f"Expected artifact is missing: {relative}")
+            artifact_size = artifact_path.stat().st_size
+            try:
+                artifact_digest = sha256_file(artifact_path)
+            except (OSError, ValueError, RuntimeError) as exc:
+                fail(f"Artifact extent/hash verification failed for {relative}: {exc}", cause=exc)
+            if artifact_path.stat().st_size != artifact_size:
+                fail(f"Artifact changed during verification: {relative}")
             artifacts.append({"artifact_id": relative, "target_id": plan.target_id,
-                              "path": str(artifact_path), "size": artifact_path.stat().st_size,
-                              "digest": sha256_file(artifact_path), "status": "verified"})
+                              "path": str(artifact_path), "size": artifact_size,
+                              "digest": artifact_digest, "status": "verified"})
 
     receipt = {
         "schema": "builder-upt.build-receipt.v1", "project_id": plan.project_id,
@@ -276,8 +323,20 @@ def _run_plan_locked(
 
 
 def sha256_file(path: Path) -> str:
+    """Hash a file while optionally checking each read window against Zig's ABI."""
     digest = hashlib.sha256()
+    expected_size = path.stat().st_size
+    offset = 0
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            if not _zig_validate_artifact_extent(offset, len(chunk), expected_size):
+                raise ValueError(
+                    f"Artifact changed or exposed an invalid byte range while hashing: {path.name}"
+                )
             digest.update(chunk)
+            offset += len(chunk)
+    if offset != expected_size:
+        raise ValueError(f"Artifact size changed while hashing: {path.name}")
+    if expected_size == 0 and not _zig_validate_artifact_extent(0, 0, 0):
+        raise ValueError(f"Empty artifact range failed verification: {path.name}")
     return digest.hexdigest()
