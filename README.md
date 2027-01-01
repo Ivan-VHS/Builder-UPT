@@ -1,21 +1,37 @@
+<div align="center">
+<img src="BUILDER_UPT_PIPELINE.svg" alt="Builder-UPT build and release pipeline" width="100%" />
+<p><img src="docs/screenshots/Builder-UPT-1.1.0-GUI.png" alt="Builder-UPT 1.1.0 desktop workbench" width="100%" /></p>
+
 # Builder-UPT 1.1.0 — Local Build & Release Orchestrator
 
-> A Python desktop and CLI tool for discovering project toolchains, planning reproducible builds, reviewing execution steps, verifying artifacts, and packaging portable releases.
+**Discover toolchains. Plan reproducible builds. Verify artifacts. Package portable releases.**
 
-[English (US)](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
+[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-Builder-UPT gives a project one explicit build manifest and one reviewable path from inspection to packaged output. Its Tk desktop workbench and CLI share the same discovery, planning, safety, execution, receipt, and packaging modules.
+<img src="https://img.shields.io/badge/Version-1.1.0-171717?style=for-the-badge" alt="Version 1.1.0" />
+<img src="https://img.shields.io/badge/Runtime-Python%203.11%2B-f0c94a?style=for-the-badge" alt="Python 3.11+" />
+<img src="https://img.shields.io/badge/Interface-Desktop%20%2B%20CLI-171717?style=for-the-badge" alt="Desktop and CLI" />
+<img src="https://img.shields.io/badge/README-4_languages-f0c94a?style=for-the-badge" alt="Four languages" />
+</div>
+
+Builder-UPT is a local build and release workbench. Its Tk desktop interface and CLI use the same discovery, planning, safety, execution, receipt and packaging modules. A project manifest defines the build path; each stage can be reviewed, bounded and verified.
 
 ## What it does
 
-- **Project discovery:** identify common CMake, Cargo, .NET, Go, Python, Node, Java, and Make projects.
+- **Project discovery:** identify CMake, Cargo, .NET, Go, Python, Node, Java and Make projects.
 - **Toolchain inventory:** inspect build tools available on the local machine.
-- **Declarative build plans:** validate target definitions, dependencies, duplicate IDs, missing steps, and dependency cycles.
-- **Reviewed execution:** require explicit build confirmation, pass argument arrays directly, block shell launchers by default, and apply per-step timeouts.
-- **Execution receipts:** preserve bounded output and success/failure records for each step.
+- **Declarative plans:** validate targets, dependencies, duplicate IDs, missing steps and dependency cycles.
+- **Reviewed execution:** require explicit build intent, pass argument arrays directly, block shell launchers by default and apply per-step timeouts.
+- **Execution receipts:** preserve bounded output and success/failure records for every step.
 - **Artifact verification:** check expected files and record SHA-256 evidence while guarding against path traversal and symlink escape.
-- **Portable packaging:** create ZIP distributions with file inventories and hashes, exclude secrets/private keys, and verify the resulting archive.
-- **Desktop and CLI:** use the same core from the native Tk workbench or commands such as `inspect`, `plan`, `build`, `package`, and `doctor`.
+- **Portable packaging:** create ZIP distributions with file inventories and hashes, exclude secrets/private keys and verify the resulting archive.
+- **One shared core:** use the same behavior from desktop workbench and CLI.
+
+## Build and release path
+
+Inspect project → initialize or review manifest → resolve toolchains → validate plan → review execution steps → run within limits → verify artifacts → package and verify archive.
+
+<img src="BUILDER_UPT_PIPELINE.svg" alt="Build and release stages" width="100%" />
 
 ## Requirements
 
@@ -24,38 +40,36 @@ Builder-UPT gives a project one explicit build manifest and one reviewable path 
 - The compiler or build system required by the project being built.
 - CMake 3.16+ and a C++ compiler only for the included integration example.
 
-Builder-UPT has no mandatory third-party runtime dependencies. `pytest` and `PyInstaller` are development/release extras. Windows installer packaging additionally uses Inno Setup 6/7.
+Builder-UPT has no mandatory third-party runtime dependencies. Test and packaging extras are optional.
 
 ## Install and use
 
-Install the project with its test extras:
+Install the test extra:
 
 ```sh
 python -m pip install ".[test]"
 ```
 
-Inspect a project and create a starter manifest:
+Inspect a project and create a manifest:
 
 ```sh
 builder-upt inspect ./path/to/project
 builder-upt init ./path/to/project
 ```
 
-Review `builder-upt.json`: target maturity, commands, expected artifacts, dependencies, and timeouts. Starter targets default to `partial`; generating a manifest is not execution approval.
-
-Validate the plan:
+Plan and review the build:
 
 ```sh
 builder-upt plan ./path/to/project
 ```
 
-Execute only after reviewing the plan:
+Run an explicitly selected build:
 
 ```sh
 builder-upt build ./path/to/project --yes
 ```
 
-Package a publishable directory and run diagnostics:
+Package a publishable folder and run diagnostics:
 
 ```sh
 builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --version 1.2.0 --platform windows --arch x64
@@ -65,17 +79,23 @@ python -m pytest
 
 ## Safety model
 
-Builder-UPT separates discovery, planning, approval, execution, and packaging. A generated manifest is data, not permission to run commands. Commands use explicit argument arrays; shell launchers are blocked by default; execution is bounded by timeouts and output limits. Expected artifacts are checked for path escape and hashed before packaging. Archives exclude configured secrets and private-key material and are verified after creation.
+- Build commands are executed as argument arrays rather than shell-composed strings.
+- Shell launchers are blocked by default.
+- Each step is subject to configured timeouts and bounded output.
+- Artifact paths are checked against traversal and symlink escape.
+- ZIP packaging excludes secrets and private-key material and verifies the archive inventory.
 
-Review the manifest and target maturity before every build. Do not treat a successful build receipt as a release signature or as proof that an artifact is safe.
+A reviewed plan is not a guarantee that an arbitrary third-party build is safe. Run builds only in workspaces and environments you trust.
 
 ## Documentation
 
 - [Architecture and implementation notes](docs/)
 - [Project manifest example](builder-upt.json)
-- [JSON Schema](schemas/builder-upt.project.v1.schema.json)
-- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE)
+- [Manifest schema](schemas/builder-upt.project.v1.schema.json)
+- [Security](SECURITY.md)
+- [Contributing](CONTRIBUTING.md)
+- [License](LICENSE)
 
-## Search terms
+## Maintainer
 
-build automation tool · Python build orchestrator · desktop build manager · CLI build pipeline · CMake Cargo .NET toolchain discovery · reproducible builds · SHA-256 artifact verification · portable ZIP release packaging
+[ Ivan-VHS ](https://github.com/Ivan-VHS)
