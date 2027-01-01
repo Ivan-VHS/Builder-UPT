@@ -291,4 +291,9 @@ Validate untrusted input before side effects. Apply size, time, path and permiss
 
 ---
 
-> 工欲善其事，必先利其器。
+## Repository motto
+
+- **Русский:** «Хорошая сборка начинается с точного плана и заканчивается воспроизводимым артефактом.»
+- **Українська:** «Якісна збірка починається з точного плану й завершується відтворюваним артефактом.»
+- **English:** “A good build starts with a precise plan and ends with a reproducible artifact.”
+- **中文：**「优秀的构建始于精确计划，终于可复现的产物。」
