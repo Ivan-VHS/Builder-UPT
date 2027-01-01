@@ -1,0 +1,24 @@
+import "../reaper/rift_warden/package_contract.rpr" as package
+
+make hash := "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+make source_only := [
+    "dak.illidia-game-package.v1", "rift-warden", "Reaper",
+    "src/applications/illidia/games/rift_warden.rpr", "tests/rift_warden_game.rpr",
+    hash, hash, "pending", "pending", "pending", false
+]
+assert(package["rift_pack_manifest_valid"](source_only), "source-only Reaper package descriptor is valid")
+assert(package["rift_pack_readiness"](source_only) == "source-package-only",
+    "pending runtime gates keep package non-launchable")
+assert(not package["rift_pack_manifest_valid"]([
+    "dak.illidia-game-package.v1", "rift-warden", "MOST",
+    "src/rift_warden.most", "tests/rift_warden.most", hash, hash,
+    "pass", "pass", "pass", true
+]), "non-Reaper source is rejected")
+make forged_launch := [
+    "dak.illidia-game-package.v1", "rift-warden", "Reaper",
+    "src/applications/illidia/games/rift_warden.rpr", "tests/rift_warden_game.rpr",
+    hash, hash, "pending", "pending", "pending", true
+]
+assert(not package["rift_pack_manifest_valid"](forged_launch),
+    "launchable cannot be enabled while evidence gates are pending")
+emit "RIFT_WARDEN_BUILDER_PACKAGE_POLICY:PASS"
