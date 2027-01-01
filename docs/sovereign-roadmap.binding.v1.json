@@ -1,0 +1,102 @@
+{
+  "schema": "ivhs.sovereign-roadmap.binding.v1",
+  "roadmap_id": "ivhs.sovereign-roadmap",
+  "roadmap_version": "2027.1",
+  "canonical": {
+    "repository": "Ivan-VHS/Reaper",
+    "markdown": "SOVEREIGN-ROADMAP.md",
+    "machine_contract": "sovereign-roadmap.v1.json",
+    "url": "https://github.com/Ivan-VHS/Reaper/blob/main/sovereign-roadmap.v1.json"
+  },
+  "repository": {
+    "id": "builder-upt",
+    "name": "Builder-UPT",
+    "role": "Local build and release orchestrator",
+    "focus": "Toolchain discovery, project manifests, DAG planning, bounded execution, receipts and portable packages.",
+    "first_work": "BUPT-001",
+    "constraints": [
+      "Use registered argv presets; no shell strings by default.",
+      "Require explicit approval before running project code.",
+      "Bound timeout/output/resource use and clean up process trees.",
+      "Verify artifact hashes; reject traversal, symlink escapes and secrets."
+    ]
+  },
+  "phase_order": [
+    "S0",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S6"
+  ],
+  "task_source": "canonical.tasks filtered by owner == repository.id",
+  "tasks": [
+    {
+      "id": "BUPT-001",
+      "owner": "builder-upt",
+      "phase": "S2",
+      "title": "Ratify build manifest and target profile contracts",
+      "dependencies": [],
+      "acceptance": "schema rejects duplicate task IDs, missing tools and cyclic dependencies",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-002",
+      "owner": "builder-upt",
+      "phase": "S2",
+      "title": "Harden deterministic dependency planner",
+      "dependencies": [
+        "BUPT-001"
+      ],
+      "acceptance": "stable DAG order and unsatisfied dependency report",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-003",
+      "owner": "builder-upt",
+      "phase": "S2",
+      "title": "Bound execution through explicit argv presets and approvals",
+      "dependencies": [
+        "BUPT-002"
+      ],
+      "acceptance": "no shell by default, timeout/output caps, cancel/cleanup and denial tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-004",
+      "owner": "builder-upt",
+      "phase": "S6",
+      "title": "Verify artifact hashes and portable packaging receipts",
+      "dependencies": [
+        "BUPT-003"
+      ],
+      "acceptance": "path/symlink/secret exclusion and archive round-trip tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    }
+  ]
+}
