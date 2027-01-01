@@ -1,0 +1,36 @@
+{
+  "schema":"builder-upt.dak-potreby-session-build.v1",
+  "task_id":"2027-01-01-dak-potreby-session-layer",
+  "repositories":{
+    "DAK":{"branch":"feat/potreby-session-system-layer-2027-01-01","pull_request":1301,"required_targets":["dak_sovereign_system_layer_tests","dak_potreby_session_tests"]},
+    "Potreby":{"branch":"feat/dak-session-host-contract-2027-01-01","pull_request":212,"required_contract":"dak.game-session-lease.v1"},
+    "HopeYouRise":{"branch":"feat/dak-potreby-session-integration-2027-01-01","required_targets":["test_hyr_host_session"]}
+  },
+  "configure":[
+    "cmake -S src/system-layer -B build/system-layer -DBUILD_TESTING=ON",
+    "cmake -S src/projects/potreby -B build/potreby -DBUILD_TESTING=ON",
+    "cmake -S src/engine/hyr -B build/hyr -DBUILD_TESTING=ON"
+  ],
+  "build_and_test":[
+    "cmake --build build/system-layer --parallel 2",
+    "ctest --test-dir build/system-layer --output-on-failure",
+    "cmake --build build/potreby --target dak_potreby_session_tests --parallel 2",
+    "ctest --test-dir build/potreby --output-on-failure -R dak-potreby-dak-session",
+    "cmake --build build/hyr --target test_hyr_host_session --parallel 2",
+    "ctest --test-dir build/hyr --output-on-failure -R hyr-test_hyr_host_session"
+  ],
+  "release_gates":[
+    "all exact-head CI checks pass",
+    "JSON schemas validate against the same ABI",
+    "Reaper static, interpreter and VM tests pass",
+    "service-supervisor dependency reaches required maturity before broker admission",
+    "privileged host provider is implemented and independently tested",
+    "review is approved and protected-branch policy is satisfied"
+  ],
+  "policy":{
+    "merge_pending_checks":false,
+    "mark_hardware_qualified_without_device_receipt":false,
+    "claim_native_launcher_before_provider":false,
+    "python_in_engine_build_path":false
+  }
+}
