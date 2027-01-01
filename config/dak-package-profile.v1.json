@@ -1,0 +1,22 @@
+{
+  "schema": "builder-upt.dak-package-profile.v1",
+  "artifact_extension": ".dak",
+  "target": "wasm32-wasip1",
+  "steps": [
+    "validate-manifest",
+    "validate-wasm-module",
+    "dak-exec-pack",
+    "dak-exec-verify",
+    "sha256-receipt"
+  ],
+  "shell": false,
+  "artifact_overwrite": "explicit-only",
+  "path_traversal_check": true,
+  "release_matrix": [
+    "windows-x86_64",
+    "linux-x86_64",
+    "linux-aarch64",
+    "macos-x86_64",
+    "macos-arm64"
+  ]
+}
