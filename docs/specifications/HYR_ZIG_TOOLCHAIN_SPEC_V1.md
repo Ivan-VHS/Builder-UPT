@@ -1,4 +1,6 @@
-# Builder-UPT execution plan: HopeYouRise C17 + Zig
+> **Authority:** This is a subordinate toolchain execution profile. Portfolio priority and completion status are governed by [BUPT-005 in the sovereign roadmap](https://github.com/Ivan-VHS/Reaper/blob/main/SOVEREIGN-ROADMAP.md). It does not define a parallel roadmap.
+
+# HopeYouRise Zig Toolchain Conformance Specification v1
 
 **Task:** `2027-01-01-hyr-zig-native-profile`  
 **Owner role:** Builder-UPT — guarded build planning, toolchain discovery and artifact receipts.

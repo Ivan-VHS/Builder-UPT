@@ -1,0 +1,166 @@
+{
+  "schema": "ivhs.sovereign-roadmap.binding.v1",
+  "roadmap_id": "ivhs.sovereign-roadmap",
+  "roadmap_version": "2027.1",
+  "canonical": {
+    "repository": "Ivan-VHS/Reaper",
+    "markdown": "SOVEREIGN-ROADMAP.md",
+    "machine_contract": "sovereign-roadmap.v1.json",
+    "url": "https://github.com/Ivan-VHS/Reaper/blob/main/sovereign-roadmap.v1.json"
+  },
+  "repository": {
+    "id": "builder-upt",
+    "name": "Builder-UPT",
+    "role": "Local build and release orchestrator",
+    "focus": "Toolchain discovery, project manifests, DAG planning, bounded execution, receipts and portable packages.",
+    "first_work": "BUPT-001",
+    "constraints": [
+      "Use registered argv presets; no shell strings by default.",
+      "Require explicit approval before running project code.",
+      "Bound timeout/output/resource use and clean up process trees.",
+      "Verify artifact hashes; reject traversal, symlink escapes and secrets."
+    ],
+    "task_ids": [
+      "BUPT-001",
+      "BUPT-002",
+      "BUPT-003",
+      "BUPT-004",
+      "BUPT-005",
+      "BUPT-006"
+    ]
+  },
+  "phase_order": [
+    "S0",
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S6"
+  ],
+  "task_source": "canonical.tasks filtered by owner == repository.id",
+  "tasks": [
+    {
+      "id": "BUPT-001",
+      "owner": "builder-upt",
+      "phase": "S2",
+      "title": "Ratify build manifest and target profile contracts",
+      "dependencies": [],
+      "acceptance": "schema rejects duplicate task IDs, missing tools and cyclic dependencies",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-002",
+      "owner": "builder-upt",
+      "phase": "S2",
+      "title": "Harden deterministic dependency planner",
+      "dependencies": [
+        "BUPT-001"
+      ],
+      "acceptance": "stable DAG order and unsatisfied dependency report",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-003",
+      "owner": "builder-upt",
+      "phase": "S2",
+      "title": "Bound execution through explicit argv presets and approvals",
+      "dependencies": [
+        "BUPT-002"
+      ],
+      "acceptance": "no shell by default, timeout/output caps, cancel/cleanup and denial tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-004",
+      "owner": "builder-upt",
+      "phase": "S6",
+      "title": "Verify artifact hashes and portable packaging receipts",
+      "dependencies": [
+        "BUPT-003"
+      ],
+      "acceptance": "path/symlink/secret exclusion and archive round-trip tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-005",
+      "owner": "builder-upt",
+      "phase": "S6",
+      "title": "Orchestrate reproducible HopeYouRise Studio editor and Zig toolchain release profiles",
+      "dependencies": [
+        "BUPT-001",
+        "BUPT-003",
+        "HYR-006"
+      ],
+      "acceptance": "C17 configure/build/full CTest, .NET 10 restore/build/publish, native bridge ABI match and clean-runner load, pinned Zig fmt/test, per-target status, tool versions, workflow IDs and SHA-256 artifact manifest are recorded on one tested commit; unsupported Windows/macOS targets are marked unconfigured, not passed",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-006",
+      "owner": "builder-upt",
+      "phase": "S2",
+      "title": "Enforce and complete the portfolio SVG asset floor in Builder-UPT",
+      "dependencies": [
+        "RPR-014"
+      ],
+      "acceptance": "Baseline audit: 3 SVG files, 0 below 209920 bytes as of 2027-01-01. all 3 SVG files remain above the floor and pass XML/render/accessibility checks; CI prevents regressions. No meaningless padding, invalid XML or visual/functional regressions.",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "low"
+    }
+  ],
+  "generated_from": {
+    "repository": "Ivan-VHS/Reaper",
+    "path": "sovereign-roadmap.v1.json",
+    "blob_sha": "fd95fe6060b0b294b42e82d220b257b1d670580a",
+    "branch": "governance/sovereign-roadmap-2027-01-01"
+  },
+  "portfolio_policies": {
+    "svg": {
+      "minimum_bytes": 209920,
+      "minimum_kib": 205,
+      "all_repositories": true,
+      "require_well_formed_xml": true,
+      "preserve_rendering_and_accessibility": true,
+      "forbid_meaningless_padding": true,
+      "baseline": {
+        "total_svg": 3,
+        "below_floor": 0
+      }
+    }
+  }
+}

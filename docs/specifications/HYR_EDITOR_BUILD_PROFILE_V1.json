@@ -1,6 +1,6 @@
 {
-  "schema": "builder-upt.hyr-editor-plan.v1",
-  "task_id": "2027-01-01-hyr-zig-native-profile",
+  "schema": "builder-upt.hyr-editor-build-profile.v1",
+  "task_id": "BUPT-005",
   "project": "HopeYouRise Studio",
   "ownership": {
     "simulation_runtime": "C17 / HYR",
@@ -66,5 +66,10 @@
     "merge_on_pending_checks": false,
     "mark_verified_before_exact_revision_evidence": false,
     "audio_engine_in_HYR": false
+  },
+  "authority": {
+    "portfolio": "Ivan-VHS/Reaper/SOVEREIGN-ROADMAP.md",
+    "machine_contract": "Ivan-VHS/Reaper/sovereign-roadmap.v1.json",
+    "task_id": "BUPT-005"
   }
 }
