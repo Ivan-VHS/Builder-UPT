@@ -10,6 +10,7 @@ from typing import Any
 
 from .errors import PackageError
 from .executor import sha256_file
+from .native_artifacts import NativeArtifactError, inspect_native_artifact
 
 EXCLUDED_DIRS = {
     ".git", ".hg", ".svn", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
