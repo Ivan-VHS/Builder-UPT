@@ -1,0 +1,170 @@
+{
+  "schema": "reaper.portfolio-peer-bridge.v1",
+  "version": "1.0.0",
+  "peer": {
+    "id": "builder-upt",
+    "repository": "Ivan-VHS/Builder-UPT",
+    "role": "Local build and release orchestration, toolchain discovery, reviewed execution, artifacts and packaging.",
+    "language_surfaces": [
+      "Reaper build-policy source",
+      "Python current CLI/workbench host",
+      "external CMake/Cargo/.NET/Go/Node/Java/Make toolchains"
+    ]
+  },
+  "reaper": {
+    "repository": "Ivan-VHS/Reaper",
+    "entrypoint_header": "include/reaper/ecosystem_provider.h",
+    "entrypoint_symbol": "rpr_ecosystem_invoke",
+    "capability_dispatch_symbol": "rpr_ecosystem_invoke_capability",
+    "abi_version": 1,
+    "module_host_header": "include/reaper/ecosystem_module_host.h",
+    "module_load_symbol": "rpr_ecosystem_provider_module_load_v1",
+    "module_release_symbol": "rpr_ecosystem_module_host_release_v1",
+    "module_integrity": "absolute module path plus SHA-256 pin; pin is not publisher authentication or sandboxing",
+    "initializer_signature": "ReaperEcosystemStatus(void *host_context, ReaperEcosystemProviderDescriptorV1 *out_descriptor)"
+  },
+  "provider": {
+    "primary_capability": "builder.build",
+    "registration_symbol_required": "rpr_builder_upt_provider_v1",
+    "registration": "explicit-startup-after-hash-and-owner-validation",
+    "status": "contract-only",
+    "runtime_registered": false,
+    "exports": [
+      {
+        "id": "build.project.inspect",
+        "summary": "Discover project build metadata and installed toolchains.",
+        "maturity": "contract-to-implement"
+      },
+      {
+        "id": "build.plan.validate",
+        "summary": "Validate stage IDs, dependencies, cycles, targets and outputs.",
+        "maturity": "contract-to-implement"
+      },
+      {
+        "id": "build.receipt.verify",
+        "summary": "Verify bounded process receipts and artifact hashes.",
+        "maturity": "contract-to-implement"
+      },
+      {
+        "id": "build.package.verify",
+        "summary": "Verify portable archives and secret-exclusion policy.",
+        "maturity": "contract-to-implement"
+      }
+    ],
+    "allowed_effects": [
+      "filesystem.read",
+      "filesystem.write",
+      "process"
+    ],
+    "module_initializer": "rpr_builder_upt_provider_v1",
+    "sdk_header": "include/reaper/ecosystem_provider.h",
+    "required_owner_check": true,
+    "required_capability_ownership": true
+  },
+  "imports_through_reaper": [
+    {
+      "dependency": "Reaper provider ABI and typed build-plan contracts",
+      "route": "Reaper provider registry",
+      "availability": "requires-provider-registration"
+    },
+    {
+      "dependency": "SAM guarded PR/delivery policy",
+      "route": "Reaper provider registry",
+      "availability": "requires-provider-registration"
+    }
+  ],
+  "peer_routes": [
+    {
+      "repository_id": "pytyliki",
+      "capability": "pytyliki.profile",
+      "route": "Reaper:rpr_ecosystem_invoke",
+      "required_state": "registered-or-verified",
+      "required_by_default": false
+    },
+    {
+      "repository_id": "oplague",
+      "capability": "oplague.inspect",
+      "route": "Reaper:rpr_ecosystem_invoke",
+      "required_state": "registered-or-verified",
+      "required_by_default": false
+    },
+    {
+      "repository_id": "ventusample",
+      "capability": "ventusample.audio",
+      "route": "Reaper:rpr_ecosystem_invoke",
+      "required_state": "registered-or-verified",
+      "required_by_default": false
+    },
+    {
+      "repository_id": "dak",
+      "capability": "dak.system",
+      "route": "Reaper:rpr_ecosystem_invoke",
+      "required_state": "registered-or-verified",
+      "required_by_default": false
+    },
+    {
+      "repository_id": "kaskad",
+      "capability": "kaskad.research",
+      "route": "Reaper:rpr_ecosystem_invoke",
+      "required_state": "registered-or-verified",
+      "required_by_default": false
+    },
+    {
+      "repository_id": "sam",
+      "capability": "sam.delivery",
+      "route": "Reaper:rpr_ecosystem_invoke",
+      "required_state": "registered-or-verified",
+      "required_by_default": false
+    },
+    {
+      "repository_id": "kungen",
+      "capability": "kungen.knowledge",
+      "route": "Reaper:rpr_ecosystem_invoke",
+      "required_state": "registered-or-verified",
+      "required_by_default": false
+    },
+    {
+      "repository_id": "potreby",
+      "capability": "potreby.game",
+      "route": "Reaper:rpr_ecosystem_invoke",
+      "required_state": "registered-or-verified",
+      "required_by_default": false
+    },
+    {
+      "repository_id": "dind",
+      "capability": "dind.production",
+      "route": "Reaper:rpr_ecosystem_invoke",
+      "required_state": "registered-or-verified",
+      "required_by_default": false
+    },
+    {
+      "repository_id": "noi",
+      "capability": "noi.media",
+      "route": "Reaper:rpr_ecosystem_invoke",
+      "required_state": "registered-or-verified",
+      "required_by_default": false
+    },
+    {
+      "repository_id": "hope-you-rise",
+      "capability": "hope-you-rise.engine",
+      "route": "Reaper:rpr_ecosystem_invoke",
+      "required_state": "registered-or-verified",
+      "required_by_default": false
+    }
+  ],
+  "ownership_boundary": "Builder-UPT owns external toolchain invocation and release packaging. Process execution requires an explicit host effect grant, argument arrays and time/resource limits; no ambient shell.",
+  "security": {
+    "default_effect_grants": [],
+    "effects_are_per_invocation": true,
+    "unregistered_provider": "deny",
+    "unknown_abi": "deny",
+    "native_provider_isolation": "in-process trusted code; this ABI is not a sandbox"
+  },
+  "promotion_gates": [
+    "implement the exported provider callback against Reaper ABI v1",
+    "add owner-side positive, negative and malformed-input tests",
+    "enforce declared effects and bounded request/response sizes",
+    "verify target ABI and deterministic behavior",
+    "pass pair-level Reaper-to-provider runtime CI before setting maturity to verified"
+  ]
+}
