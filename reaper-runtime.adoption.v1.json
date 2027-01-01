@@ -1,0 +1,97 @@
+{
+  "schema": "ivhs.reaper.runtime-consumer.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Builder-UPT",
+  "runtime_authority": {
+    "name": "Reaper",
+    "mandatory": true,
+    "entrypoint": "Reaper Polyglot Fabric",
+    "source_of_truth": "https://github.com/Ivan-VHS/Reaper/blob/main/language/reaper-required-runtime-formats.v1.json",
+    "fallback": "forbidden"
+  },
+  "project_role": {
+    "id": "build-release-plan-and-artifact-governor",
+    "responsibility": "Owns Builder-UPT's build/release workflow, toolchain discovery, reproducibility policy, artifact verification and packaging receipts. Reaper is the mandatory source runtime and orchestration/policy authority; CMake, Cargo, native compilers and packagers remain explicit, allow-listed host executors."
+  },
+  "format_routes": {
+    ".ptl": {
+      "language": "Pytyliki",
+      "adapter": "pytyliki",
+      "profile": "pytyliki-c11",
+      "purpose": "Bounded native helpers for artifact metadata, binary checks and deterministic build measurements.",
+      "execution_boundary": "No access to signing keys or release credentials; host operations require explicit Reaper-granted capabilities.",
+      "check_argv": [
+        "pytyliki-source-check",
+        "check",
+        "{file}"
+      ]
+    },
+    ".opl": {
+      "language": "OPL",
+      "adapter": "opl",
+      "profile": "opl-v1-readonly",
+      "purpose": "Read-only inspection of build manifests, package metadata and release evidence.",
+      "execution_boundary": "No publishing, signing, package mutation or arbitrary process execution.",
+      "check_argv": [
+        "python",
+        "-m",
+        "oplague.lang",
+        "check",
+        "{file}"
+      ]
+    },
+    ".ka": {
+      "language": "KA",
+      "adapter": "reaper",
+      "profile": "ka",
+      "purpose": "Ukrainian Reaper build and release policies, typed plans and verification workflows.",
+      "execution_boundary": "Reaper owns control flow and policy; each build command is an explicit argv-array host operation.",
+      "check_argv": [
+        "reaper",
+        "--check",
+        "{file}"
+      ]
+    },
+    ".gdr": {
+      "language": "GodRa",
+      "adapter": "godra",
+      "profile": "godra-0.1",
+      "purpose": "Formal models for build dependency graphs, compatibility constraints and release proof obligations.",
+      "execution_boundary": "Syntax-only until typed IR lowering and independent checkers exist; graph parsing is not a proof of reproducibility.",
+      "check_argv": [
+        "reaper-godra",
+        "{file}"
+      ]
+    },
+    ".most": {
+      "language": "MOST",
+      "adapter": "reaper",
+      "profile": "most-ru",
+      "purpose": "Russian Reaper build policy, release validation and localized automation.",
+      "execution_boundary": "Same Reaper IR/runtime as KA; no separate interpreter.",
+      "check_argv": [
+        "reaper",
+        "--check",
+        "{file}"
+      ]
+    }
+  },
+  "host_boundary": {
+    "native_provider_is_not_semantic_authority": true,
+    "explicit_capability_grants": true,
+    "source_digest_binding_required": true,
+    "unsupported_constructs": "stable-diagnostic",
+    "unknown_formats": "reject",
+    "runtime_fallback": "none",
+    "build_commands_are_argv_arrays": true,
+    "shell_string_dispatch": false,
+    "signing_and_publishing_require_explicit_capability": true,
+    "toolchain_discovery_is_read_only": true
+  },
+  "release_gates": [
+    "Reaper evaluates the build plan and release policy before host commands start.",
+    "Every build executor is an explicit argv array with bounded working directory and timeout.",
+    "Signing, publishing and credentials require separate explicit capabilities and audit receipts.",
+    "All five formats pass the shared Reaper conformance corpus."
+  ]
+}
