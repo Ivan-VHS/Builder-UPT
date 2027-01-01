@@ -1,0 +1,130 @@
+{
+  "schema": "builder-upt.project.v1",
+  "project_id": "ivan-vhs-app-suite",
+  "name": "Ivan-VHS Seven-App Native Suite",
+  "version": "1.0.0",
+  "description": "Review-first workspace build profile for the DAK native Mora panels and the VentuSample Cockos Project Desk. Clone the exact PR branches as sibling directories before planning. Commands are direct argv vectors; no shell launcher is used.",
+  "targets": [
+    {
+      "target_id": "dak-native-desktop",
+      "maturity": "partial",
+      "steps": [
+        {
+          "step_id": "configure",
+          "dependencies": [],
+          "toolchain": "cmake",
+          "argv": [
+            "cmake",
+            "-S",
+            "{project}/DAK/desktop-native",
+            "-B",
+            "{output}/dak-native",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DBUILD_TESTING=ON",
+            "-DDAK_BUILD_BROWSER=OFF"
+          ],
+          "timeout_seconds": 1200
+        },
+        {
+          "step_id": "compile",
+          "dependencies": [
+            "configure"
+          ],
+          "toolchain": "cmake",
+          "argv": [
+            "cmake",
+            "--build",
+            "{output}/dak-native",
+            "--config",
+            "Release",
+            "--parallel",
+            "--target",
+            "dak-desktop",
+            "dak-desktop-catalog-tests",
+            "dak-desktop-money-core-tests"
+          ],
+          "timeout_seconds": 3600
+        },
+        {
+          "step_id": "contract-tests",
+          "dependencies": [
+            "compile"
+          ],
+          "toolchain": "cmake",
+          "argv": [
+            "ctest",
+            "--test-dir",
+            "{output}/dak-native",
+            "-C",
+            "Release",
+            "--output-on-failure",
+            "-R",
+            "^(native-desktop-catalog|native-money-integer-core)$"
+          ],
+          "timeout_seconds": 1800
+        }
+      ]
+    },
+    {
+      "target_id": "ventusample-workstation",
+      "maturity": "partial",
+      "steps": [
+        {
+          "step_id": "configure",
+          "dependencies": [],
+          "toolchain": "cmake",
+          "argv": [
+            "cmake",
+            "-S",
+            "{project}/VentuSample",
+            "-B",
+            "{output}/ventusample",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DVENTU_BUILD_DESKTOP=ON",
+            "-DVENTU_BUILD_TESTS=ON",
+            "-DVENTU_BUILD_CSHARP_MUSIC_ENGINE=OFF",
+            "-DVENTU_BUILD_VST3_HOST=OFF"
+          ],
+          "timeout_seconds": 1200
+        },
+        {
+          "step_id": "compile",
+          "dependencies": [
+            "configure"
+          ],
+          "toolchain": "cmake",
+          "argv": [
+            "cmake",
+            "--build",
+            "{output}/ventusample",
+            "--config",
+            "Release",
+            "--parallel",
+            "--target",
+            "VentuSample",
+            "ventusample_cockos_session_tests"
+          ],
+          "timeout_seconds": 3600
+        },
+        {
+          "step_id": "contract-tests",
+          "dependencies": [
+            "compile"
+          ],
+          "toolchain": "cmake",
+          "argv": [
+            "ctest",
+            "--test-dir",
+            "{output}/ventusample",
+            "-C",
+            "Release",
+            "--output-on-failure",
+            "-R",
+            "^ventusample-cockos-project-inspector$"
+          ],
+          "timeout_seconds": 1800
+        }
+      ]
+    }
+  ]
+}
