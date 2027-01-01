@@ -1,6 +1,6 @@
 # Builder-UPT local MCP integration
 
-Builder-UPT exposes the existing build workbench to a local MCP-enabled ChatGPT desktop or Codex host. It does not introduce a second build engine and does not expose arbitrary shell execution.
+Builder-UPT exposes the existing build workbench to a VHS Agent-compatible local MCP host or Codex. It does not introduce a second build engine and does not expose arbitrary shell execution.
 
 ## Tools
 
