@@ -50,6 +50,13 @@ if (-not $SkipInstaller) {
     if ($LASTEXITCODE -ne 0) { throw "Setup.exe build failed." }
 }
 
+$Signer = Join-Path $Root ".github\scripts\sign_windows_artifacts.ps1"
+if (-not (Test-Path -LiteralPath $Signer -PathType Leaf)) { throw "The release signing helper is missing: $Signer" }
+$ExecutableFiles = @(Get-ChildItem "dist" -File -Filter "*.exe" | ForEach-Object { $_.FullName })
+if ($ExecutableFiles.Count -eq 0) { throw "No Windows executables were found for signing and hashing." }
+& $Signer -Paths $ExecutableFiles
+if ($LASTEXITCODE -ne 0) { throw "Windows Authenticode signing or verification failed." }
+
 New-Item -ItemType Directory -Force "dist" | Out-Null
 if (Test-Path "dist\SHA256SUMS.txt") { Remove-Item "dist\SHA256SUMS.txt" -Force }
 Get-ChildItem "dist" -File | Where-Object { $_.Extension -eq ".exe" } | ForEach-Object {
