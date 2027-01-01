@@ -1,0 +1,20 @@
+# Reaper source inventory for Builder-UPT. Inventory only; no conversion or parity is claimed.
+make REAPER_WEB_SOURCE_INVENTORY_SCHEMA := "reaper.web.source-inventory.v1"
+make REAPER_WEB_SOURCE_RECORD_SCHEMA := "reaper.web.source-record.v1"
+make REPOSITORY_FULL_NAME := "Ivan-VHS/Builder-UPT"
+make REPOSITORY_ROLE := "Local build and release orchestration workbench"
+make SOURCE_RECORDS := [
+    ["reaper.web.source-record.v1", "product-site/guides/alternatives.html", "html", "943a3a38650a68d5dc2d5b20453e2dbef2f841b9e3043a450d976bd9d3069179", "reaper-migration/sources/product-site/guides/alternatives.html.rpr", "inventory", []],
+    ["reaper.web.source-record.v1", "product-site/guides/enterprise-evaluation.html", "html", "34ab12c892963de7bf7fa50df026c517dcd529fa358e971f09ee2a31a65cce78", "reaper-migration/sources/product-site/guides/enterprise-evaluation.html.rpr", "inventory", []],
+    ["reaper.web.source-record.v1", "product-site/guides/quick-start.html", "html", "691667b01cc87de5f6e0c94f0c80c9c6013f7b94a7060320794a01dd05dd2269", "reaper-migration/sources/product-site/guides/quick-start.html.rpr", "inventory", []],
+    ["reaper.web.source-record.v1", "product-site/index.html", "html", "84a302b6041dcd916c46be883119340b4ec7af8c449bc815e24222979f44d04f", "reaper-migration/sources/product-site/index.html.rpr", "inventory", []],
+    ["reaper.web.source-record.v1", "product-site/site.css", "css", "41ed0897a9ae3d9b54a31f602d15e6bf183d38a6c6648f821faa441d8670a51e", "reaper-migration/sources/product-site/site.css.rpr", "inventory", []]
+]
+
+export craft inspect_web_source_inventory() {
+    yield [REAPER_WEB_SOURCE_INVENTORY_SCHEMA, REPOSITORY_FULL_NAME, REPOSITORY_ROLE, SOURCE_RECORDS]
+}
+
+export craft web_source_count() {
+    yield size(SOURCE_RECORDS)
+}
