@@ -1,0 +1,77 @@
+{
+  "schema": "builder-upt.project.v1",
+  "project_id": "hyr-vfx-integration",
+  "name": "HopeYouRise VFX native and Studio verification",
+  "version": "1.0.0",
+  "description": "Reviewed build plan for the C17 HYR VFX runtime, native regression tests and the managed Studio integration.",
+  "targets": [
+    {
+      "target_id": "native-vfx",
+      "maturity": "integration",
+      "steps": [
+        {
+          "step_id": "configure",
+          "dependencies": [],
+          "toolchain": "cmake",
+          "argv": [
+            "cmake",
+            "-S",
+            "engine/hyr",
+            "-B",
+            "build/hyr",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DBUILD_TESTING=ON"
+          ],
+          "timeout_seconds": 600
+        },
+        {
+          "step_id": "build",
+          "dependencies": [
+            "configure"
+          ],
+          "toolchain": "cmake",
+          "argv": [
+            "cmake",
+            "--build",
+            "build/hyr",
+            "--parallel"
+          ],
+          "timeout_seconds": 1200
+        },
+        {
+          "step_id": "native-tests",
+          "dependencies": [
+            "build"
+          ],
+          "toolchain": "cmake",
+          "argv": [
+            "ctest",
+            "--test-dir",
+            "build/hyr",
+            "--output-on-failure"
+          ],
+          "timeout_seconds": 900
+        }
+      ]
+    },
+    {
+      "target_id": "studio-vfx",
+      "maturity": "integration",
+      "steps": [
+        {
+          "step_id": "studio-build",
+          "dependencies": [],
+          "toolchain": "dotnet",
+          "argv": [
+            "dotnet",
+            "build",
+            "editor/HyrEditor/HyrEditor.csproj",
+            "-c",
+            "Release"
+          ],
+          "timeout_seconds": 1200
+        }
+      ]
+    }
+  ]
+}
