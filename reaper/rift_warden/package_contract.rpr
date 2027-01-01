@@ -1,0 +1,38 @@
+# Reaper package policy for the Rift Warden source-only delivery.
+# The manifest is evidence metadata; this policy does not build or sign a package.
+
+export craft rift_pack_text(value, maximum) {
+    yield kind(value) == "text" and size(value) > 0 and size(value) <= maximum
+}
+
+export craft rift_pack_hash_valid(value) {
+    yield rift_pack_text(value, 64) and size(value) == 64
+}
+
+export craft rift_pack_manifest_valid(manifest) {
+    # [schema, game_id, language, entry_source, test_source, source_sha,
+    #  package_sha, runner_state, host_state, asset_state, launchable]
+    when kind(manifest) != "list" or size(manifest) != 11 { yield false }
+    when manifest[0] != "dak.illidia-game-package.v1" or
+         manifest[1] != "rift-warden" or manifest[2] != "Reaper" or
+         manifest[3] != "src/applications/illidia/games/rift_warden.rpr" or
+         manifest[4] != "tests/rift_warden_game.rpr" or
+         not rift_pack_hash_valid(manifest[5]) or
+         not rift_pack_hash_valid(manifest[6]) or
+         not contains(["pending", "pass", "fail"], manifest[7]) or
+         not contains(["pending", "pass", "fail"], manifest[8]) or
+         not contains(["pending", "pass", "fail"], manifest[9]) or
+         kind(manifest[10]) != "boolean" { yield false }
+    when manifest[10] and (manifest[7] != "pass" or manifest[8] != "pass" or manifest[9] != "pass") {
+        yield false
+    }
+    yield true
+}
+
+export craft rift_pack_readiness(manifest) {
+    when not rift_pack_manifest_valid(manifest) { yield "deny-invalid-manifest" }
+    when manifest[7] != "pass" or manifest[8] != "pass" or manifest[9] != "pass" {
+        yield "source-package-only"
+    }
+    yield "eligible-for-release-review"
+}
