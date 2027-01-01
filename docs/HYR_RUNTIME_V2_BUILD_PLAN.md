@@ -33,3 +33,24 @@ Python commands above run Reaper's existing language frontend/interpreter in the
 ## Fail-closed rules
 
 Fail if Zig is explicitly enabled but missing, if optional dependencies are requested but absent, if CMake installs a nonexistent target, if a test marker is missing, if the RPR reference/VM results differ, or if the final archive contains Python artifacts. Record exact source SHA and separate check results.
+
+
+## Canonical standalone HopeYouRise checkout
+
+The reusable engine source is maintained in `Ivan-VHS/HopeYouRise` at the repository root; `hyr/` paths in the Reaper checkout are policy/toolchain integration snapshots and must not be treated as the canonical release source.
+
+From a clean HopeYouRise checkout, plan these targets and receipts:
+
+```sh
+cmake -S engine/hyr -B build/hyr -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+cmake --build build/hyr --parallel
+ctest --test-dir build/hyr --output-on-failure
+./build/hyr/hyr-minimal-game
+
+zig fmt --check build.zig engine/hyr/zig/src/hyr.zig
+zig build
+zig build test
+zig test engine/hyr/zig/src/hyr.zig
+```
+
+The CMake and Zig paths must compile the same standalone C17 modules. The minimal game is a public-header integration smoke test, not proof of a GPU backend or full platform host. Keep the legacy Reaper language checks in their own repository job and attach all receipts to the same HopeYouRise commit.
