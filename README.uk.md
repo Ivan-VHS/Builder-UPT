@@ -1,15 +1,10 @@
 <!-- Builder-UPT README · Українська · top-tier repository identity v1 -->
+<!-- Builder-UPT / editorial README identity 2027 -->
 <div align="center">
-<img src="config/BUILDER_UPT_PIPELINE.svg" alt="Builder-UPT build and release pipeline" width="100%" />
-# Builder-UPT 1.1.0 — локальний оркестратор збирання та випусків
-
-**Виявляйте інструментарій. Плануйте відтворювані збирання. Перевіряйте артефакти. Пакуйте переносні випуски.**
-
-[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
-
-<img src="https://img.shields.io/badge/Version-1.1.0-171717?style=for-the-badge" alt="Version 1.1.0" />
-<img src="https://img.shields.io/badge/Runtime-Reaper%20%28.rpr%29-d4af37?style=for-the-badge" alt="Reaper source runtime" />
-<img src="https://img.shields.io/badge/Interface-Desktop%20%2B%20CLI-171717?style=for-the-badge" alt="Desktop and CLI" />
+<img src="docs/brand/readme-cover-2027.svg" alt="Builder-UPT editorial identity cover" width="100%" />
+<h1>Builder-UPT 1.1.0 — локальний оркестратор збирання та випусків</h1>
+<p><strong>Виявляйте інструментарій. Плануйте відтворювані збирання. Перевіряйте артефакти. Пакуйте переносні випуски.</strong></p>
+<p><a href="README.md">English</a> · <a href="README.uk.md">Українська</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>
 
 ## Огляд
@@ -83,3 +78,11 @@ Contributions should preserve bounded execution, explicit build intent and artif
 ---
 
 <sub>Maintained by [Ivan-VHS](https://github.com/Ivan-VHS). A reviewed build plan is not a security guarantee for arbitrary third-party build scripts.</sub>
+
+## Візуальна айдентика та докази
+
+Обкладинка — бренд-матеріал, а не скриншот запущеної build-консолі. Ілюстрація конвеєра пояснює модель оркестрації, але не доводить, що збірка виконувалася або артефакт пройшов перевірку. Справжній кадр має зазначати версію Builder-UPT, коміт, маніфест проєкту, вибраний toolchain і квитанцію виконання. Перед публікацією приховуйте секрети й локальні шляхи. Перевірений план не гарантує безпеку довільних сторонніх скриптів.
+
+---
+
+> 工欲善其事，必先利其器。
