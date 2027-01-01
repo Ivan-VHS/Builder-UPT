@@ -102,3 +102,20 @@ Run commands against the actual CLI entrypoints and only after explicit authoriz
 ## 8. Maintenance
 
 Keep one canonical manifest schema and one planner/executor path. Every planned item has stable ID, owner, predecessor, acceptance command and evidence. Only mark verified from exact SHA, tool versions, command, exit code, logs and artifact digest. Preserve old documents as references, not rival master plans.
+
+## 11. Complete legacy planning-source inventory
+
+The following source paths were present in this repository tree when this master was rebuilt. Their requirements, architecture decisions, lists and acceptance constraints are consolidated in the master sections above. They remain available as detailed source/history; their original maturity words are not implementation evidence. If a source changes, update this inventory and the relevant master requirement together.
+
+- docs/ARCHITECTURE.md
+- docs/HYR_EDITOR_BUILD_RELEASE_PLAN_V1.json
+- docs/HYR_RUNTIME_V2_BUILD_PLAN.md
+- docs/HYR_ZIG_TOOLCHAIN_EXECUTION_PLAN_V1.md
+- docs/QUALITY_AUDIT.md
+- docs/REAPER_FIRST_ARCHITECTURE_V1.md
+- docs/RELEASE_CHECKLIST.md
+- docs/RELEASE_TRUST.md
+- docs/RELEASE_TRUST_2.md
+- docs/VISUAL_HELP_ATLAS.md
+- docs/design-system/ivan-vhs-project-profile.v1.json
+- docs/engineering/CHANGE_PLAN_IMPLEMENTATION_V1.md
