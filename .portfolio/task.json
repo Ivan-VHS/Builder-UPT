@@ -1,14 +1,11 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-all-repositories-zero-na-rollout",
+  "task_id": "2027-01-01-hyr-engine-consolidation",
   "repository": "Ivan-VHS/Builder-UPT",
-  "contribution": "Translate each portfolio task into a toolchain/build integration, dependency-plan check, guarded command policy, artifact hash/receipt validation or reproducible packaging improvement.",
+  "contribution": "Provide a schema-valid declarative CMake/CTest build plan for the standalone HYR C17 target, including explicit configure/build/test dependencies and conservative partial maturity.",
   "deliverables": [
-    "ALL_REPOSITORIES_EXECUTION_STANDARD.md",
-    "SYSTEM_CONTEXT.prompt",
-    ".portfolio/task.json",
-    ".github/workflows/portfolio-task.yml"
+    "examples/hope-you-rise-engine.json"
   ],
-  "evidence": "GitHub Contents API write/read verification; the local GitHub Action validates the task record, role-fit contribution and referenced deliverable paths on every pull request and push.",
+  "evidence": "GitHub artifact commit 41f6fde3520787bfb94ed13659339169edae5144e17de8515ec4932d6d669a81 created examples/hope-you-rise-engine.json on the repository default branch; task manifest is updated separately. Local task CI and the global portfolio gate have not yet been observed.",
   "status": "implemented"
 }
