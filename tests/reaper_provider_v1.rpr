@@ -1,0 +1,44 @@
+import "provider.rpr" as builder
+
+make provider := builder.provider_open()
+assert(provider["schema"] == "reaper.provider.v1")
+assert(provider["provider_id"] == "builder-upt")
+assert(provider["api_version"] == 1)
+
+make graph := [
+    ["compile", ["configure"], "cmake", "input-b", "artifact-b"],
+    ["configure", [], "cmake", "input-a", "artifact-a"],
+    ["package", ["compile"], "zip", "input-c", "artifact-c"]
+]
+make order_result := builder.provider_call(provider, "build.resolve_order", [graph])
+assert(order_result[0] == "OK")
+assert(order_result[1][0] == "ok")
+assert(order_result[1][1] == ["configure", "compile", "package"])
+
+make plan_result := builder.provider_call(provider, "build.plan", [
+    "builder-upt",
+    {"target_id": "linux-x64", "maturity": "verified"},
+    graph
+])
+assert(plan_result[0] == "OK")
+assert(plan_result[1]["schema"] == "builder-upt.build-plan.v1")
+assert(plan_result[1]["execution"] == "plan_only")
+assert(plan_result[1]["commands_executed"] == false)
+assert(size(plan_result[1]["ordered_steps"]) == 3)
+
+make cycle := [
+    ["first", ["second"], "cmake", "a", "one"],
+    ["second", ["first"], "cmake", "b", "two"]
+]
+make blocked := builder.provider_call(provider, "build.resolve_order", [cycle])
+assert(blocked[1][0] == "error")
+assert(blocked[1][1] == "BUILDER-E002 dependency cycle or unresolved edge")
+
+make receipt := builder.provider_call(provider, "build.receipt.verify", [
+    {"artifact_id": "game", "target_id": "linux-x64", "digest": "sha256:abc"},
+    {"artifact_id": "game", "target_id": "linux-x64", "digest": "sha256:abc", "status": "verified"}
+])
+assert(receipt[0] == "OK")
+assert(receipt[1][0] == "ok")
+assert(builder.provider_close(provider)[0] == "OK")
+emit "BUILDER_UPT_REAPER_PROVIDER_ABI_V1_OK"
