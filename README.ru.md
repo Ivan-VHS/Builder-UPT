@@ -9,7 +9,7 @@
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
 <img src="https://img.shields.io/badge/Version-1.1.0-171717?style=for-the-badge" alt="Версия 1.1.0" />
-<img src="https://img.shields.io/badge/Runtime-Python%203.11%2B-f0c94a?style=for-the-badge" alt="Python 3.11+" />
+<img src="https://img.shields.io/badge/Runtime-Reaper%20%28.rpr%29-f0c94a?style=for-the-badge" alt="Reaper source runtime" />
 <img src="https://img.shields.io/badge/Interface-Desktop%20%2B%20CLI-171717?style=for-the-badge" alt="Рабочая среда и CLI" />
 <img src="https://img.shields.io/badge/README-4_languages-f0c94a?style=for-the-badge" alt="Четыре языка" />
 </div>
@@ -47,7 +47,7 @@ Builder-UPT не имеет обязательных сторонних runtime-
 Установка тестового дополнения:
 
 ```sh
-python -m pip install ".[test]"
+reaper builder_upt/__main__.rpr
 ```
 
 Проверка проекта и создание манифеста:
@@ -74,7 +74,7 @@ builder-upt build ./path/to/project --yes
 ```sh
 builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --version 1.2.0 --platform windows --arch x64
 builder-upt doctor
-python -m pytest
+reaper tests/application_core.rpr
 ```
 
 ## Модель безопасности
