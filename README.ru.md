@@ -1,15 +1,10 @@
 <!-- Builder-UPT README · Русский · top-tier repository identity v1 -->
+<!-- Builder-UPT / editorial README identity 2027 -->
 <div align="center">
-<img src="config/BUILDER_UPT_PIPELINE.svg" alt="Builder-UPT build and release pipeline" width="100%" />
-# Builder-UPT 1.1.0 — локальный оркестратор сборки и выпусков
-
-**Обнаруживайте инструментарий. Планируйте воспроизводимые сборки. Проверяйте артефакты. Пакуйте переносимые выпуски.**
-
-[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
-
-<img src="https://img.shields.io/badge/Version-1.1.0-171717?style=for-the-badge" alt="Version 1.1.0" />
-<img src="https://img.shields.io/badge/Runtime-Reaper%20%28.rpr%29-d4af37?style=for-the-badge" alt="Reaper source runtime" />
-<img src="https://img.shields.io/badge/Interface-Desktop%20%2B%20CLI-171717?style=for-the-badge" alt="Desktop and CLI" />
+<img src="docs/brand/readme-cover-2027.svg" alt="Builder-UPT editorial identity cover" width="100%" />
+<h1>Builder-UPT 1.1.0 — локальный оркестратор сборки и выпусков</h1>
+<p><strong>Обнаруживайте инструментарий. Планируйте воспроизводимые сборки. Проверяйте артефакты. Пакуйте переносимые выпуски.</strong></p>
+<p><a href="README.md">English</a> · <a href="README.uk.md">Українська</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>
 
 ## Обзор
@@ -83,3 +78,11 @@ Contributions should preserve bounded execution, explicit build intent and artif
 ---
 
 <sub>Maintained by [Ivan-VHS](https://github.com/Ivan-VHS). A reviewed build plan is not a security guarantee for arbitrary third-party build scripts.</sub>
+
+## Визуальная айдентика и доказательства
+
+Обложка — бренд-материал, а не скриншот запущенной build-консоли. Иллюстрация конвейера объясняет модель оркестрации, но не доказывает, что сборка запускалась или артефакт прошёл проверку. Настоящий кадр должен указывать версию Builder-UPT, коммит, манифест проекта, выбранный toolchain и квитанцию выполнения. Перед публикацией скрывайте секреты и локальные пути. Проверенный план не гарантирует безопасность произвольных сторонних скриптов.
+
+---
+
+> 工欲善其事，必先利其器。
