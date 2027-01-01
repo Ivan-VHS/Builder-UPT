@@ -1,0 +1,54 @@
+{
+  "schema": "builder-upt.project.v1",
+  "project_id": "hope-you-rise-engine",
+  "name": "HopeYouRise Engine",
+  "version": "0.4.0",
+  "description": "C17 HYR engine; configure, build and run its native CTest suite without requiring external platform providers.",
+  "targets": [
+    {
+      "target_id": "linux-native-c17",
+      "maturity": "partial",
+      "steps": [
+        {
+          "step_id": "configure",
+          "dependencies": [],
+          "toolchain": "cmake",
+          "argv": [
+            "cmake",
+            "-S",
+            ".",
+            "-B",
+            "build/hyr",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DBUILD_TESTING=ON"
+          ],
+          "timeout_seconds": 600
+        },
+        {
+          "step_id": "compile",
+          "dependencies": ["configure"],
+          "toolchain": "cmake",
+          "argv": [
+            "cmake",
+            "--build",
+            "build/hyr",
+            "--parallel"
+          ],
+          "timeout_seconds": 1800
+        },
+        {
+          "step_id": "native-tests",
+          "dependencies": ["compile"],
+          "toolchain": "ctest",
+          "argv": [
+            "ctest",
+            "--test-dir",
+            "build/hyr",
+            "--output-on-failure"
+          ],
+          "timeout_seconds": 900
+        }
+      ]
+    }
+  ]
+}
