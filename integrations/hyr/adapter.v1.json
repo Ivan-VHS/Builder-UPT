@@ -1,0 +1,44 @@
+{
+  "schema": "hope-you-rise.ecosystem-adapter.v1",
+  "version": 1,
+  "product": "HopeYouRise",
+  "repository": "Ivan-VHS/Builder-UPT",
+  "role": "reproducible-engine-build-test-and-package-orchestration",
+  "status": "contract-only",
+  "capabilities": [
+    "cmake-target-discovery",
+    "deterministic-build-planning",
+    "ctest-execution",
+    "artifact-hash-verification",
+    "portable-release-packaging"
+  ],
+  "consumes": [
+    "HYR CMake options and target build matrix",
+    "CTest results",
+    "Compiler and dependency lock metadata"
+  ],
+  "produces": [
+    "Build execution receipts",
+    "Verified runtime and adapter artifacts",
+    "Portable release package with SHA-256 inventory"
+  ],
+  "authority_boundary": {
+    "world_authority": "none",
+    "can_mutate_hyr_world": false,
+    "can_execute_model_output": false,
+    "device_access": "none",
+    "network_access": false
+  },
+  "implementation": [
+    "builder-upt.json",
+    "schemas/builder-upt.project.v1.schema.json",
+    "builder_upt/",
+    "README.md"
+  ],
+  "verification": [
+    "builder-upt inspect .",
+    "builder-upt plan .",
+    "Review the plan before builder-upt build . --yes",
+    "Package only verified release output"
+  ]
+}
