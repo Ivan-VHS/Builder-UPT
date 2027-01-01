@@ -21,6 +21,9 @@ class RuntimeSnapshot:
     memory_percent: float
     io_wait_percent: float
     queue_depth: int = 0
+    gpu_utilization_percent: float | None = None
+    gpu_memory_percent: float | None = None
+    gpu_vendor: Literal["nvidia", "amd", "other"] | None = None
 
     def __post_init__(self) -> None:
         for label, value in (
@@ -35,13 +38,35 @@ class RuntimeSnapshot:
                 or not 0.0 <= value <= 100.0
             ):
                 raise ValueError(f"{label} must be a finite number in the range 0..100")
+        for label, value in (
+            ("gpu_utilization_percent", self.gpu_utilization_percent),
+            ("gpu_memory_percent", self.gpu_memory_percent),
+        ):
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or not 0.0 <= value <= 100.0
+            ):
+                raise ValueError(f"{label} must be None or a finite number in the range 0..100")
+        if self.gpu_vendor not in {None, "nvidia", "amd", "other"}:
+            raise ValueError("gpu_vendor must be nvidia, amd, other or None")
         if isinstance(self.queue_depth, bool) or not isinstance(self.queue_depth, int) or self.queue_depth < 0:
             raise ValueError("queue_depth must be a non-negative integer")
 
 
 def heat_band(snapshot: RuntimeSnapshot) -> Literal["cool", "warm", "hot", "critical"]:
     """Return the hottest observed resource band."""
-    peak = max(snapshot.cpu_percent, snapshot.memory_percent, snapshot.io_wait_percent)
+    observed = [
+        snapshot.cpu_percent,
+        snapshot.memory_percent,
+        snapshot.io_wait_percent,
+    ]
+    if snapshot.gpu_utilization_percent is not None:
+        observed.append(snapshot.gpu_utilization_percent)
+    if snapshot.gpu_memory_percent is not None:
+        observed.append(snapshot.gpu_memory_percent)
+    peak = max(observed)
     if peak >= 95.0:
         return "critical"
     if peak >= 85.0:
@@ -144,6 +169,14 @@ def _self_test() -> None:
     hot = RuntimeSnapshot(92.0, 70.0, 30.0, 4)
     assert heat_band(cool) == "cool"
     assert heat_band(hot) == "hot"
+    accelerator_hot = RuntimeSnapshot(
+        20.0, 35.0, 10.0,
+        gpu_utilization_percent=96.0,
+        gpu_memory_percent=92.0,
+        gpu_vendor="amd",
+    )
+    assert heat_band(accelerator_hot) == "critical"
+    assert worker_budget(accelerator_hot, cpu_count=16, configured_limit=8) == 1
     assert worker_budget(cool, cpu_count=8, configured_limit=6) == 6
     assert worker_budget(hot, cpu_count=8, configured_limit=6) == 3
     assert retry_delay_ms(5) == 4_000
