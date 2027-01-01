@@ -1,0 +1,81 @@
+{
+  "schema": "ivan-vhs.repo-lang-symbiosis.profile.v1",
+  "version": "1.0.0",
+  "repository": {
+    "id": "builder-upt",
+    "full_name": "Ivan-VHS/Builder-UPT",
+    "project_name": "Builder-UPT"
+  },
+  "role": "Local build orchestration, toolchain discovery, deterministic plans and verified release packaging",
+  "language_surfaces": [
+    {
+      "name": "Reaper (.rpr)",
+      "kind": "canonical-build-policy-language",
+      "maturity": "partial",
+      "role": "Build graph planning, dependency analysis and policy validation"
+    },
+    {
+      "name": "Python",
+      "kind": "current-application-host",
+      "maturity": "implemented",
+      "role": "Current CLI/workbench and reviewed host toolchain execution adapter"
+    },
+    {
+      "name": "External toolchains",
+      "kind": "host-toolchain",
+      "maturity": "implemented",
+      "role": "CMake, Cargo, .NET and platform compilers remain separately installed tools"
+    }
+  ],
+  "domain": {
+    "id": "local-build-orchestration",
+    "summary": "Discover toolchains, validate reproducible dependency graphs, execute reviewed argv steps, verify artifacts and package releases."
+  },
+  "language_to_repository": {
+    "status": "partial",
+    "contracts": [
+      {
+        "id": "builder-upt.reaper-build-graph.v1",
+        "summary": "Use Reaper source to plan and validate deterministic build graphs before any external process is authorized.",
+        "binding": "Reaper-build-plan",
+        "maturity": "partial",
+        "evidence": [
+          "README.md",
+          "reaper-ops/"
+        ]
+      }
+    ]
+  },
+  "repository_to_language": {
+    "status": "partial",
+    "target_surfaces": [
+      "Reaper build and delivery modules",
+      "Reaper repository and artifact validation"
+    ],
+    "exports": [
+      {
+        "id": "repo.builder-upt.execution-evidence",
+        "summary": "Expose normalized toolchain inventory, reviewed build receipts and bounded artifact-integrity reports without granting implicit process or filesystem effects.",
+        "binding": "versioned-build-records",
+        "maturity": "partial",
+        "evidence": [
+          "README.md",
+          "builder-upt.json",
+          "schemas/",
+          "tests/"
+        ]
+      }
+    ]
+  },
+  "task_evolution": {
+    "mode": "proposal-first",
+    "live_grammar_mutation": false,
+    "apply_stage": "reviewed-build-time",
+    "required_evidence": [
+      "base_revision",
+      "patch_sha256",
+      "conformance_test_ids",
+      "review_evidence_id"
+    ]
+  }
+}
