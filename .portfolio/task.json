@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "task_id": "2027-01-01-unified-reaper-ecosystem-kernel",
+  "repository": "Ivan-VHS/Builder-UPT",
+  "contribution": "Expose Builder-UPT toolchain discovery, build-graph planning, guarded execution and artifact delivery as versioned Reaper provider operations without bypassing the explicit execution approval boundary.",
+  "deliverables": [
+    "scripts/repository_kernel.rpr",
+    "integrations/reaper/provider.v1.json",
+    "tests/reaper_provider_contract_v1.rpr",
+    ".portfolio/task.json"
+  ],
+  "evidence": "The repository kernel now embeds the Reaper provider contract and a local Reaper conformance fixture. Native executor callback registration, target build and CI execution remain pending; no shell execution is claimed.",
+  "status": "implemented"
+}

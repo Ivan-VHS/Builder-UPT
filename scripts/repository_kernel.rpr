@@ -116,6 +116,39 @@ export craft validate_repository_kernel() {
     yield tensor_ok and relation_count > 0 and size(axioms) == 4 and size(duties) >= 3
 }
 
+
+
+# Reaper Repository Kernel Provider v1.
+# This extends the repository's own kernel contract; it does not replace its native runtime.
+export craft reaper_provider_contract_v1() {
+    yield {
+        "schema": "reaper.repository-provider.v1",
+        "repository": "Ivan-VHS/Builder-UPT",
+        "repository_id": "builder-upt",
+        "contract_version": 1,
+        "provider_abi": "ReaperRepositoryProviderV1",
+        "authoritative_runtime": "Builder-UPT toolchain inventory, Reaper-native build graph planner and guarded host executor",
+        "native_authority_boundary": "Builder-UPT owns toolchain discovery, build-plan validation, execution approval, receipts and packaging. Reaper composes requests but may not turn a declarative plan into unrestricted shell execution.",
+        "capabilities": ["toolchain-discovery","project-detection","build-graph-planning","target-selection","execution-review","guarded-build-execution","artifact-hashing","zip-packaging"],
+        "operations": [["toolchain.inventory",["state.read"],16384],["build.project.discover",["state.read"],32768],["build.plan.validate",["state.read"],32768],["build.execute",["process.execute","build"],32768],["artifact.verify",["state.read"],32768],["artifact.package",["state.write","build"],32768],["build.receipt.read",["state.read"],16384]],
+        "provider_state": "contract_only",
+        "runtime_registration": "not_registered",
+        "dispatch_entrypoint": "reaper_repository_call_v1",
+        "requires_explicit_effect_grant": true,
+        "imported_source_auto_execution": false
+    }
+}
+
+export craft reaper_provider_contract_valid_v1() {
+    make contract := reaper_provider_contract_v1()
+    yield contract["schema"] == "reaper.repository-provider.v1"
+        and contract["repository"] == "Ivan-VHS/Builder-UPT"
+        and contract["repository_id"] == "builder-upt"
+        and contract["contract_version"] == 1
+        and size(contract["operations"]) == 7
+        and contract["provider_state"] == "contract_only"
+}
+
 export craft repository_kernel() {
     yield {
         "schema": "ivhs.repository.kernel.v1",
@@ -129,6 +162,8 @@ export craft repository_kernel() {
             "required_evidence_relations": tensor_required_evidence_count(),
             "kernel_valid": validate_repository_kernel()
         },
-        "execution_boundary": "source-contract-only; repository runtime integration requires its own adapter and tests"
+        "execution_boundary": "native provider registration is required; callback execution stays with the repository owner",
+        "reaper_provider": reaper_provider_contract_v1(),
+        "reaper_provider_valid": reaper_provider_contract_valid_v1()
     }
 }

@@ -1,0 +1,91 @@
+{
+  "schema": "reaper.repository-provider.v1",
+  "version": 1,
+  "repository": "Ivan-VHS/Builder-UPT",
+  "repository_id": "builder-upt",
+  "owner_role": "build-toolchain-and-artifact-delivery",
+  "authoritative_runtime": "Builder-UPT toolchain inventory, Reaper-native build graph planner and guarded host executor",
+  "native_authority_boundary": "Builder-UPT owns toolchain discovery, build-plan validation, execution approval, receipts and packaging. Reaper composes requests but may not turn a declarative plan into unrestricted shell execution.",
+  "provider_abi": {
+    "name": "ReaperRepositoryProviderV1",
+    "abi_version": 1,
+    "contract_version": 1
+  },
+  "dispatch": {
+    "register": "reaper_repository_provider_register_v1",
+    "call": "reaper_repository_call_v1",
+    "unregister": "reaper_repository_provider_unregister_v1"
+  },
+  "capabilities": [
+    "toolchain-discovery",
+    "project-detection",
+    "build-graph-planning",
+    "target-selection",
+    "execution-review",
+    "guarded-build-execution",
+    "artifact-hashing",
+    "zip-packaging"
+  ],
+  "operations": [
+    {
+      "id": "toolchain.inventory",
+      "required_effects": [
+        "state.read"
+      ],
+      "max_payload_bytes": 16384
+    },
+    {
+      "id": "build.project.discover",
+      "required_effects": [
+        "state.read"
+      ],
+      "max_payload_bytes": 32768
+    },
+    {
+      "id": "build.plan.validate",
+      "required_effects": [
+        "state.read"
+      ],
+      "max_payload_bytes": 32768
+    },
+    {
+      "id": "build.execute",
+      "required_effects": [
+        "process.execute",
+        "build"
+      ],
+      "max_payload_bytes": 32768
+    },
+    {
+      "id": "artifact.verify",
+      "required_effects": [
+        "state.read"
+      ],
+      "max_payload_bytes": 32768
+    },
+    {
+      "id": "artifact.package",
+      "required_effects": [
+        "state.write",
+        "build"
+      ],
+      "max_payload_bytes": 32768
+    },
+    {
+      "id": "build.receipt.read",
+      "required_effects": [
+        "state.read"
+      ],
+      "max_payload_bytes": 16384
+    }
+  ],
+  "provider_state": "contract_only",
+  "runtime_registration": "not_registered",
+  "safety": {
+    "effects_are_allowlists_not_grants": true,
+    "explicit_grant_required": true,
+    "imported_source_is_never_auto_executed": true,
+    "provider_callback_is_trusted_native_code": true,
+    "owner_approval_required_for_mutation": true
+  }
+}
