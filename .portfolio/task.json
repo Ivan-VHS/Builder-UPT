@@ -1,12 +1,11 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-replay-zig-foundation",
+  "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
   "repository": "Ivan-VHS/Builder-UPT",
-  "contribution": "Publish a reviewed, reproducible CMake/CTest plus .NET/Avalonia build and packaging plan for the HopeYouRise editor, including platform-specific native bridge names and artifact provenance.",
+  "contribution": "Publish a guarded build plan covering HYR C17 targets, independent audio API families, optional SDL2/image codec providers, Zig 0.17.1 tests and Reaper reference/VM policy checks.",
   "deliverables": [
-    "docs/HYR_ZIG_TOOLCHAIN_EXECUTION_PLAN_V1.md",
-    "docs/HYR_EDITOR_BUILD_RELEASE_PLAN_V1.json"
+    "docs/HYR_RUNTIME_V2_BUILD_PLAN.md"
   ],
-  "evidence": "Artifact commit 643d67fcf948a083bbd20b1d0cab4f05a5f732c008f0707fe9e1a216b0044e45 adds examples/hyr-replay-zig-build-plan.v1.json on feat/hyr-replay-foundation-2027-01-01. This repository-specific contribution is implemented; repository-specific validation and the Reaper portfolio gate remain pending.",
+  "evidence": "GitHub commit e0d15cfca719553b804b7876041694b25c692aadba8d1cd87f0a45858277f6a4 adds the build plan. Its execution and schema validation remain pending; the plan explicitly distinguishes Python used to run Reaper CI from the Python-free HYR distribution.",
   "status": "implemented"
 }
