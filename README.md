@@ -1,15 +1,10 @@
 <!-- Builder-UPT README · English · top-tier repository identity v1 -->
+<!-- Builder-UPT / editorial README identity 2027 -->
 <div align="center">
-<img src="config/BUILDER_UPT_PIPELINE.svg" alt="Builder-UPT build and release pipeline" width="100%" />
-# Builder-UPT 1.1.0 — Local Build & Release Orchestrator
-
-**Discover toolchains. Plan reproducible builds. Verify artifacts. Package portable releases.**
-
-[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
-
-<img src="https://img.shields.io/badge/Version-1.1.0-171717?style=for-the-badge" alt="Version 1.1.0" />
-<img src="https://img.shields.io/badge/Runtime-Reaper%20%28.rpr%29-d4af37?style=for-the-badge" alt="Reaper source runtime" />
-<img src="https://img.shields.io/badge/Interface-Desktop%20%2B%20CLI-171717?style=for-the-badge" alt="Desktop and CLI" />
+<img src="docs/brand/readme-cover-2027.svg" alt="Builder-UPT editorial identity cover" width="100%" />
+<h1>Builder-UPT 1.1.0 — Local Build &amp; Release Orchestrator</h1>
+<p><strong>Discover toolchains. Plan reproducible builds. Verify artifacts. Package portable releases.</strong></p>
+<p><a href="README.md">English</a> · <a href="README.uk.md">Українська</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>
 
 ## Overview
@@ -83,3 +78,11 @@ Contributions should preserve bounded execution, explicit build intent and artif
 ---
 
 <sub>Maintained by [Ivan-VHS](https://github.com/Ivan-VHS). A reviewed build plan is not a security guarantee for arbitrary third-party build scripts.</sub>
+
+## Visual identity and evidence
+
+The cover is a brand asset, not a live build-console screenshot. Pipeline artwork explains the orchestration model and is not proof that a build ran or an artifact passed inspection. A genuine capture must identify the Builder-UPT version, commit, project manifest, selected toolchain and execution receipt. Redact secrets and local paths before publication. A reviewed plan is not a safety guarantee for arbitrary third-party scripts.
+
+---
+
+> 工欲善其事，必先利其器。
