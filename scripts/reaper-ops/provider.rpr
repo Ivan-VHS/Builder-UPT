@@ -1,0 +1,43 @@
+# Builder-UPT native Reaper provider.
+# Imports and delegates to the canonical repository build-graph implementation.
+import "build_graph.rpr" as graph
+
+export craft provider_open() {
+    yield {
+        "schema": "reaper.provider.v1",
+        "provider_id": "builder-upt",
+        "repository": "Ivan-VHS/Builder-UPT",
+        "api_version": 1,
+        "transport": "reaper-module",
+        "operations": ["build.resolve_order", "build.plan", "build.receipt.verify"]
+    }
+}
+
+export craft provider_call(provider, operation, arguments) {
+    when provider["provider_id"] != "builder-upt" or provider["api_version"] != 1 {
+        yield ["ERR", "BUILDER-REAPER-ABI-0001", "invalid provider descriptor"]
+    }
+    when kind(arguments) != "list" {
+        yield ["ERR", "BUILDER-REAPER-ABI-0002", "arguments must be a list"]
+    }
+    when operation == "build.resolve_order" {
+        when size(arguments) != 1 { yield ["ERR", "BUILDER-REAPER-ABI-0003", "build.resolve_order expects one graph"] }
+        yield ["OK", graph.resolve_order(arguments[0])]
+    }
+    when operation == "build.plan" {
+        when size(arguments) != 3 { yield ["ERR", "BUILDER-REAPER-ABI-0004", "build.plan expects project id, target and steps"] }
+        yield ["OK", graph.build_plan(arguments[0], arguments[1], arguments[2])]
+    }
+    when operation == "build.receipt.verify" {
+        when size(arguments) != 2 { yield ["ERR", "BUILDER-REAPER-ABI-0005", "build.receipt.verify expects expected and actual receipts"] }
+        yield ["OK", graph.verify_artifact_receipt(arguments[0], arguments[1])]
+    }
+    yield ["ERR", "BUILDER-REAPER-ABI-0006", "unknown Builder-UPT provider operation"]
+}
+
+export craft provider_close(provider) {
+    when provider["provider_id"] != "builder-upt" {
+        yield ["ERR", "BUILDER-REAPER-ABI-0007", "invalid provider descriptor"]
+    }
+    yield ["OK"]
+}
