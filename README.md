@@ -1,6 +1,6 @@
 <!-- Builder-UPT README · English · top-tier repository identity v1 -->
 <div align="center">
-<img src="BUILDER_UPT_PIPELINE.svg" alt="Builder-UPT build and release pipeline" width="100%" />
+<img src="config/BUILDER_UPT_PIPELINE.svg" alt="Builder-UPT build and release pipeline" width="100%" />
 <img src="docs/screenshots/Builder-UPT-1.1.0-GUI.png" alt="Builder-UPT 1.1.0 desktop workbench" width="100%" />
 
 # Builder-UPT 1.1.0 — Local Build & Release Orchestrator
@@ -68,10 +68,10 @@ Reaper owns build graphs, planning, safety decisions, execution receipts and art
 ## Documentation
 
 - [Architecture and implementation notes](docs/)
-- [Project manifest example](builder-upt.json)
-- [Manifest schema](schemas/builder-upt.project.v1.schema.json)
-- [Security](SECURITY.md)
-- [Contributing](CONTRIBUTING.md)
+- [Project manifest example](config/builder-upt.json)
+- [Manifest schema](config/schemas/builder-upt.project.v1.schema.json)
+- [Security](docs/SECURITY.md)
+- [Contributing](docs/CONTRIBUTING.md)
 - [License](LICENSE)
 
 ## Verification
@@ -80,7 +80,7 @@ The CLI and desktop workbench share the same discovery, planning, safety and exe
 
 ## Contributing and license
 
-Contributions should preserve bounded execution, explicit build intent and artifact-verification rules. See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and [LICENSE](LICENSE).
+Contributions should preserve bounded execution, explicit build intent and artifact-verification rules. See [CONTRIBUTING.md](docs/CONTRIBUTING.md), [SECURITY.md](docs/SECURITY.md) and [LICENSE](LICENSE).
 
 ---
 
