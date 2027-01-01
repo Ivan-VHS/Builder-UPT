@@ -53,6 +53,7 @@ def validate_manifest(data: Any) -> None:
     for target in targets:
         if not isinstance(target, dict):
             raise ManifestError("Target entries must be objects")
+
         allowed_target = {"target_id", "maturity", "steps"}
         unsupported_target = set(target) - allowed_target
         if unsupported_target:
@@ -72,9 +73,12 @@ def validate_manifest(data: Any) -> None:
             raise ManifestError(f"Target {target_id} must declare build steps")
 
         step_ids: set[str] = set()
+        dependencies_by_step: dict[str, list[str]] = {}
+
         for step in steps:
             if not isinstance(step, dict):
                 raise ManifestError("Build steps must be objects")
+
             allowed_step = {
                 "step_id", "dependencies", "toolchain", "argv",
                 "expected_artifacts", "timeout_seconds",
@@ -123,3 +127,10 @@ def validate_manifest(data: Any) -> None:
             timeout = step.get("timeout_seconds", 1800)
             if type(timeout) is not int or not 1 <= timeout <= 86400:
                 raise ManifestError(f"Invalid timeout for step {step_id}")
+
+        for step_id, dependencies in dependencies_by_step.items():
+            missing = sorted(set(dependencies) - step_ids)
+            if missing:
+                raise ManifestError(
+                    f"Step {step_id} references unknown dependencies: {missing}"
+                )
