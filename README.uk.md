@@ -1,8 +1,6 @@
 <!-- Builder-UPT README · Українська · top-tier repository identity v1 -->
 <div align="center">
 <img src="config/BUILDER_UPT_PIPELINE.svg" alt="Builder-UPT build and release pipeline" width="100%" />
-<img src="docs/screenshots/Builder-UPT-1.1.0-GUI.png" alt="Builder-UPT 1.1.0 desktop workbench" width="100%" />
-
 # Builder-UPT 1.1.0 — локальний оркестратор збирання та випусків
 
 **Виявляйте інструментарій. Плануйте відтворювані збирання. Перевіряйте артефакти. Пакуйте переносні випуски.**
