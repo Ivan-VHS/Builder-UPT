@@ -21,6 +21,13 @@ def apply_sovereign_theme(root: tk.Misc, *, density: str = "comfortable") -> ttk
     style.configure("Sovereign.Surface.TFrame",background=c["surface"],relief="solid",borderwidth=1)
     style.configure("Sovereign.Depth.TFrame",background=c["raised"],relief="solid",borderwidth=1)
     style.configure("Sovereign.Floating.TFrame",background=c["elevated"],relief="ridge",borderwidth=1)
+    # Native Tk surfaces stay opaque; depth comes from stacked tonal planes,
+    # a crisp edge and consistent spacing rather than simulated blur.
+    style.configure("Sovereign.Glass.TFrame",background=c["elevated"],relief="ridge",borderwidth=1,padding=(14,11))
+    style.configure("Sovereign.GlassInset.TFrame",background=c["surface"],relief="solid",borderwidth=1,padding=(11,9))
+    style.configure("Sovereign.Glass.TLabel",background=c["elevated"],foreground=c["text"])
+    style.configure("Sovereign.GlassInset.TLabel",background=c["surface"],foreground=c["muted"])
+    style.configure("Sovereign.Glass.TLabel",background=c["elevated"],foreground=c["accent"])
     style.configure("Sovereign.Eyebrow.TLabel",background=c["surface"],foreground=c["info"],font=("Segoe UI",8,"bold"))
     style.configure("Sovereign.Metric.TLabel",background=c["surface"],foreground=c["accent"],font=("Cascadia Mono",20,"bold"))
     style.configure("TLabel",background=c["canvas"],foreground=c["text"])

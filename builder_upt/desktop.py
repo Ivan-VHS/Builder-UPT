@@ -63,10 +63,10 @@ class BuilderWorkbench(tk.Tk):
         self.bind("<Configure>", self._handle_resize)
 
     def _style(self) -> None:
-        if apply_sovereign_theme is not None:
-            apply_sovereign_theme(self)
         style = ttk.Style(self)
         style.theme_use("clam")
+        if apply_sovereign_theme is not None:
+            style = apply_sovereign_theme(self)
         style.configure(".", background=BG, foreground=TEXT, font=("Segoe UI", 10))
         style.configure("TFrame", background=BG)
         style.configure("Panel.TFrame", background=PANEL, relief="solid", borderwidth=1)
