@@ -1,0 +1,86 @@
+{
+  "schema": "vhs.local-provider.v1",
+  "provider_id": "builder-upt",
+  "repository": "Ivan-VHS/Builder-UPT",
+  "adapter_abi": "reaper-polyglot-adapter.v1",
+  "adapter_source": "src/reaper/provider_adapter_v1.rpr",
+  "transport": "reaper-provider-framed-json.v1",
+  "transport_abi": 1,
+  "operations": [
+    {
+      "id": "build.toolchain-diagnostics",
+      "function_id": "diagnostics",
+      "argument_count": 0,
+      "effect": "toolchain.inspect",
+      "capability": "toolchain.read",
+      "requires_explicit_confirmation": false
+    },
+    {
+      "id": "build.plan",
+      "function_id": "build_plan",
+      "argument_count": 3,
+      "effect": "build.plan",
+      "capability": "build.read",
+      "requires_explicit_confirmation": false
+    },
+    {
+      "id": "build.plan-order",
+      "function_id": "resolve_order",
+      "argument_count": 1,
+      "effect": "build.plan.validate",
+      "capability": "build.read",
+      "requires_explicit_confirmation": false
+    },
+    {
+      "id": "build.command-validate",
+      "function_id": "validate_command",
+      "argument_count": 1,
+      "effect": "build.command.validate",
+      "capability": "build.policy",
+      "requires_explicit_confirmation": false
+    },
+    {
+      "id": "build.execute",
+      "function_id": "run_plan",
+      "argument_count": 3,
+      "effect": "build.execute",
+      "capability": "process.spawn",
+      "requires_explicit_confirmation": true
+    },
+    {
+      "id": "artifact.native-inspect",
+      "function_id": "inspect_native_artifact",
+      "argument_count": 1,
+      "effect": "artifact.inspect",
+      "capability": "filesystem.read",
+      "requires_explicit_confirmation": false
+    },
+    {
+      "id": "artifact.receipt-verify",
+      "function_id": "verify_build_receipt",
+      "argument_count": 1,
+      "effect": "artifact.verify",
+      "capability": "filesystem.read",
+      "requires_explicit_confirmation": false
+    },
+    {
+      "id": "artifact.package",
+      "function_id": "create_portable_zip",
+      "argument_count": 3,
+      "effect": "artifact.package",
+      "capability": "filesystem.write",
+      "requires_explicit_confirmation": true
+    }
+  ],
+  "qualification": {
+    "status": "pending_native_execution",
+    "qualified_operations": [],
+    "required_evidence": [
+      "native Reaper runtime test",
+      "native Builder-UPT command and artifact receipts",
+      "host permission and resource-limit test",
+      "CI run for this repository"
+    ],
+    "reason": "The adapter routes to existing planning, execution, toolchain, artifact and packaging functions. Native host evidence is still required; mutating operations require explicit confirmation."
+  }
+}
