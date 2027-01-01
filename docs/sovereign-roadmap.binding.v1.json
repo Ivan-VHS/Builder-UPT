@@ -19,6 +19,13 @@
       "Require explicit approval before running project code.",
       "Bound timeout/output/resource use and clean up process trees.",
       "Verify artifact hashes; reject traversal, symlink escapes and secrets."
+    ],
+    "task_ids": [
+      "BUPT-001",
+      "BUPT-002",
+      "BUPT-003",
+      "BUPT-004",
+      "BUPT-005"
     ]
   },
   "phase_order": [
@@ -90,6 +97,25 @@
         "BUPT-003"
       ],
       "acceptance": "path/symlink/secret exclusion and archive round-trip tests",
+      "status": "planned",
+      "required_receipts": [
+        "source_commit",
+        "check_run",
+        "artifact_or_test_evidence"
+      ],
+      "risk": "medium"
+    },
+    {
+      "id": "BUPT-005",
+      "owner": "builder-upt",
+      "phase": "S6",
+      "title": "Orchestrate reproducible HopeYouRise Studio editor and Zig toolchain release profiles",
+      "dependencies": [
+        "BUPT-001",
+        "BUPT-003",
+        "HYR-006"
+      ],
+      "acceptance": "C17 configure/build/full CTest, .NET 10 restore/build/publish, native bridge ABI match and clean-runner load, pinned Zig fmt/test, per-target status, tool versions, workflow IDs and SHA-256 artifact manifest are recorded on one tested commit; unsupported Windows/macOS targets are marked unconfigured, not passed",
       "status": "planned",
       "required_receipts": [
         "source_commit",
