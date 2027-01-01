@@ -1,11 +1,23 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+  "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
   "repository": "Ivan-VHS/Builder-UPT",
-  "contribution": "Publish a guarded build plan covering HYR C17 targets, independent audio API families, optional SDL2/image codec providers, Zig 0.17.1 tests and Reaper reference/VM policy checks.",
+  "contribution": "Publish a reviewed, non-executing build plan for DAK's local task-gate checks with explicit approval, fixed argument arrays, timeouts and reproducible receipts.",
   "deliverables": [
-    "docs/HYR_RUNTIME_V2_BUILD_PLAN.md"
+    "examples/duck-portfolio-gate-build-plan.v1.json"
   ],
-  "evidence": "GitHub commit e0d15cfca719553b804b7876041694b25c692aadba8d1cd87f0a45858277f6a4 adds the build plan. Its execution and schema validation remain pending; the plan explicitly distinguishes Python used to run Reaper CI from the Python-free HYR distribution.",
+  "evidence": "Artifact commit 1201f23d36612294ece9dc8770802f88236c130013a42af344fc3bb905f20542 on feat/2027-01-01-duck-zero-na-portfolio-gate; GitHub fetch and JSON.parse succeeded; 6 required top-level contract declarations were checked.",
+  "verification": {
+    "source_commit": "1201f23d36612294ece9dc8770802f88236c130013a42af344fc3bb905f20542",
+    "branch": "feat/2027-01-01-duck-zero-na-portfolio-gate",
+    "checks": [
+      {
+        "name": "artifact JSON parse and required-field assertions",
+        "command": "GitHub fetch_file + JSON.parse + required-field assertions",
+        "result": "passed"
+      }
+    ],
+    "portfolio_gate": "pending"
+  },
   "status": "implemented"
 }

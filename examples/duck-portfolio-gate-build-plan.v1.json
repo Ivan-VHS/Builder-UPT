@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "task_id": "2027-01-01-duck-zero-na-portfolio-gate",
+  "repository": "Ivan-VHS/Builder-UPT",
+  "kind": "reviewed-build-plan",
+  "purpose": "Reproduce DAK local portfolio task-gate checks without invoking host mutation or changing repository state.",
+  "execution_policy": {
+    "requires_explicit_approval": true,
+    "auto_execute": false,
+    "network_access": false,
+    "host_mutation_allowed": false,
+    "shell_interpolation_allowed": false
+  },
+  "working_directory": "DAK",
+  "steps": [
+    {
+      "id": "unit-tests",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tests",
+        "-p",
+        "test_portfolio_task_gate.py",
+        "-v"
+      ],
+      "timeout_seconds": 120,
+      "expected_exit_code": 0
+    },
+    {
+      "id": "task-record-gate",
+      "command": [
+        "python3",
+        "scripts/validate_portfolio_task.py",
+        "--expected-repository",
+        "Ivan-VHS/DAK"
+      ],
+      "timeout_seconds": 30,
+      "expected_exit_code": 0
+    },
+    {
+      "id": "python-compile",
+      "command": [
+        "python3",
+        "-m",
+        "py_compile",
+        "scripts/validate_portfolio_task.py",
+        "tests/test_portfolio_task_gate.py"
+      ],
+      "timeout_seconds": 30,
+      "expected_exit_code": 0
+    }
+  ],
+  "receipt_policy": {
+    "bind_to_exact_commit": true,
+    "record_stdout_stderr": true,
+    "record_exit_code": true,
+    "missing_toolchain": "blocked",
+    "nonzero_exit": "failed"
+  }
+}
