@@ -25,15 +25,15 @@ jobs:
           persist-credentials: false
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Install packaging tools
+      - name: Install scripts/packaging scripts/tools
         run: python -m pip install --upgrade pip pytest ".[freeze]"
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Verify tag and package version
         shell: pwsh
         run: |
-          $Version = (Get-Content VERSION -Raw).Trim()
-          if ("v$Version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match VERSION $Version" }
+          $Version = (Get-Content config/VERSION -Raw).Trim()
+          if ("v$Version" -ne $env:GITHUB_REF_NAME) { throw "Tag $env:GITHUB_REF_NAME does not match config/VERSION $Version" }
       - name: Build Windows executables and installer
         shell: pwsh
         env:
@@ -44,7 +44,7 @@ jobs:
       - name: Verify Windows release files
         shell: pwsh
         run: |
-          $Version = (Get-Content VERSION -Raw).Trim()
+          $Version = (Get-Content config/VERSION -Raw).Trim()
           $Required = @("dist\Builder-UPT.exe", "dist\builder-upt.exe", "dist\Builder-UPT-Setup-$Version.exe")
           foreach ($File in $Required) { if (-not (Test-Path $File)) { throw "Missing release file: $File" } }
           & "dist\builder-upt.exe" --version
@@ -71,14 +71,14 @@ jobs:
           persist-credentials: false
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Install packaging tools
+      - name: Install scripts/packaging scripts/tools
         run: python -m pip install --upgrade pip pytest ".[freeze]"
       - name: Run tests
         run: python -m pytest -q
       - name: Build standalone binaries
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --name Builder-UPT --paths . --distpath dist desktop/builder_upt.rpr
-          python -m PyInstaller --noconfirm --clean --onefile --name builder-upt --paths . --distpath dist packaging/cli_entry.rpr
+          python -m PyInstaller --noconfirm --clean --onefile --name Builder-UPT --paths . --distpath dist src/desktop/builder_upt.rpr
+          python -m PyInstaller --noconfirm --clean --onefile --name builder-upt --paths . --distpath dist scripts/packaging/cli_entry.rpr
           chmod +x dist/Builder-UPT dist/builder-upt
           dist/builder-upt --version
           tar -czf dist/Builder-UPT-linux-x64.tar.gz -C dist Builder-UPT builder-upt
@@ -101,14 +101,14 @@ jobs:
           persist-credentials: false
       - name: Use Reaper toolchain (Python retired)
         run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
-      - name: Install packaging tools
+      - name: Install scripts/packaging scripts/tools
         run: python -m pip install --upgrade pip pytest ".[freeze]"
       - name: Run tests
         run: python -m pytest -q
       - name: Build standalone app and CLI
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --name Builder-UPT --paths . --distpath dist desktop/builder_upt.rpr
-          python -m PyInstaller --noconfirm --clean --onefile --name builder-upt --paths . --distpath dist packaging/cli_entry.rpr
+          python -m PyInstaller --noconfirm --clean --windowed --name Builder-UPT --paths . --distpath dist src/desktop/builder_upt.rpr
+          python -m PyInstaller --noconfirm --clean --onefile --name builder-upt --paths . --distpath dist scripts/packaging/cli_entry.rpr
           dist/builder-upt --version
           ditto -c -k --sequesterRsrc --keepParent dist/Builder-UPT.app dist/Builder-UPT-macos-app.zip
           shasum -a 256 dist/Builder-UPT-macos-app.zip dist/builder-upt > dist/SHA256SUMS.txt
