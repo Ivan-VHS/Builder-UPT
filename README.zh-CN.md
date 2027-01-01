@@ -1,15 +1,10 @@
 <!-- Builder-UPT README · 简体中文 · top-tier repository identity v1 -->
+<!-- Builder-UPT / editorial README identity 2027 -->
 <div align="center">
-<img src="config/BUILDER_UPT_PIPELINE.svg" alt="Builder-UPT build and release pipeline" width="100%" />
-# Builder-UPT 1.1.0 — 本地构建与发布编排器
-
-**发现工具链，规划可复现构建，验证产物，打包便携式发布版本。**
-
-[English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
-
-<img src="https://img.shields.io/badge/Version-1.1.0-171717?style=for-the-badge" alt="Version 1.1.0" />
-<img src="https://img.shields.io/badge/Runtime-Reaper%20%28.rpr%29-d4af37?style=for-the-badge" alt="Reaper source runtime" />
-<img src="https://img.shields.io/badge/Interface-Desktop%20%2B%20CLI-171717?style=for-the-badge" alt="Desktop and CLI" />
+<img src="docs/brand/readme-cover-2027.svg" alt="Builder-UPT editorial identity cover" width="100%" />
+<h1>Builder-UPT 1.1.0 — 本地构建与发布编排器</h1>
+<p><strong>发现工具链，规划可复现构建，验证产物，打包便携式发布版本。</strong></p>
+<p><a href="README.md">English</a> · <a href="README.uk.md">Українська</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">简体中文</a></p>
 </div>
 
 ## 项目概览
@@ -83,3 +78,11 @@ Contributions should preserve bounded execution, explicit build intent and artif
 ---
 
 <sub>Maintained by [Ivan-VHS](https://github.com/Ivan-VHS). A reviewed build plan is not a security guarantee for arbitrary third-party build scripts.</sub>
+
+## 视觉识别与证据
+
+封面属于品牌素材，并非正在运行的构建控制台截图。管线图用于解释编排模型，不能证明构建已经执行或制品已经通过检查。真实画面必须注明 Builder-UPT 版本、提交、项目清单、所选工具链和执行回执。发布前应隐藏秘密信息和本地路径。经过审查的计划并不能保证任意第三方脚本都是安全的。
+
+---
+
+> 工欲善其事，必先利其器。
