@@ -43,4 +43,7 @@ jobs:
         working-directory: .
         run: |
           python -m src/reaper scripts/reaper-ops/test_build_graph.rpr
+          python -m src/reaper --check scripts/reaper-ops/provider.rpr
+          python -m src/reaper --check tests/reaper_provider_v1.rpr
+          python -m src/reaper tests/reaper_provider_v1.rpr
           python -m src/reaper scripts/reaper-ops/test_china_build_profile_v1.rpr
