@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "project": "Builder-UPT",
+  "creative_focus": "Create reproducible media pipeline plans, provider capability records, validation reports and verified media packages. The orchestrator validates and packages artifacts; it does not claim to be a media-generation model.",
+  "modalities": {
+    "image": {
+      "min_long_edge_px": 1280,
+      "preferred_formats": [
+        "png",
+        "webp"
+      ],
+      "preferred_quality": "high or max as specified by consumer",
+      "alpha_policy": "preserve source alpha"
+    },
+    "gif": {
+      "min_frames": 8,
+      "max_frames": 16,
+      "min_short_edge_px": 480,
+      "frame_duration_ms": 100,
+      "loop_policy": "preserve frame timing and animation metadata"
+    },
+    "video": {
+      "min_width_px": 1920,
+      "min_height_px": 1080,
+      "min_fps": 24,
+      "preferred_video_codecs": [
+        "h264",
+        "hevc",
+        "prores"
+      ],
+      "require_audio": false,
+      "inspect_with": "ffprobe"
+    },
+    "audio": {
+      "min_sample_rate_hz": 48000,
+      "min_channels": 2,
+      "min_bit_depth": 24,
+      "preferred_format": "wav",
+      "peak_ceiling_dbfs": -1,
+      "inspect_with": "ffprobe or Python wave"
+    }
+  },
+  "provider_capabilities": {
+    "image": "Treat GPT Image 2.6 as an external provider capability; never require credentials for local plan validation.",
+    "gif": "Validate GIF file/frame constraints and provenance independently of the provider that rendered it.",
+    "video": "Sora Web/App and API were discontinued in 2026; video generation must be declared as a separately installed external/local provider.",
+    "audio": "ChatGPT Work sound generation is interactive, not a public API; model it as a human-authorized handoff, not an unattended build step."
+  },
+  "modality_directions": {
+    "image": "Generate build plans with explicit inputs, requested dimensions, quality, transparency and final outputs.",
+    "gif": "Record frame count, frame duration, loop behavior and actual rendered file checksum.",
+    "video": "Model rendering as a bounded job with toolchain version, input hashes, codec parameters, timeout and output verification.",
+    "audio": "Track sample rate, bit depth, channel count, provider or tool version, stem inventory and media hashes."
+  },
+  "project_guardrails": [
+    "Provider credentials are injected from secret storage and never placed in build manifests, logs or package metadata.",
+    "A build plan is not a successful render; verify files, media metadata and SHA-256 after execution.",
+    "Keep optional providers optional and never claim ChatGPT sound-generation API support."
+  ],
+  "privacy": {
+    "default": "local-first",
+    "upload": "only as an explicitly reviewed job input",
+    "secrets": "secret manager or environment variables only"
+  }
+}
