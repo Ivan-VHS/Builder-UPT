@@ -1,0 +1,69 @@
+{
+  "schema": "builder-upt.project.v1",
+  "project_id": "crown-four-native-dak",
+  "name": "CROWN//FOUR — DAK Illidia native mini-game",
+  "version": "1.0.0",
+  "description": "Configure, compile and test the DAK native Qt 6 CROWN//FOUR mini-game and its deterministic mate-in-four rule engine.",
+  "targets": [
+    {
+      "target_id": "linux-native-qt6",
+      "maturity": "partial",
+      "steps": [
+        {
+          "step_id": "configure",
+          "dependencies": [],
+          "toolchain": "cmake",
+          "argv": [
+            "cmake",
+            "-S",
+            "src/desktop-native",
+            "-B",
+            "build/crown-four",
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DBUILD_TESTING=ON"
+          ],
+          "timeout_seconds": 600
+        },
+        {
+          "step_id": "compile",
+          "dependencies": [
+            "configure"
+          ],
+          "toolchain": "cmake",
+          "argv": [
+            "cmake",
+            "--build",
+            "build/crown-four",
+            "--target",
+            "dak-desktop",
+            "dak-crown-four-rules-tests",
+            "dak-desktop-game-catalog-tests",
+            "--parallel"
+          ],
+          "timeout_seconds": 1800,
+          "expected_artifacts": [
+            "build/crown-four/dak-desktop",
+            "build/crown-four/dak-crown-four-rules-tests",
+            "build/crown-four/dak-desktop-game-catalog-tests"
+          ]
+        },
+        {
+          "step_id": "native-contract-tests",
+          "dependencies": [
+            "compile"
+          ],
+          "toolchain": "ctest",
+          "argv": [
+            "ctest",
+            "--test-dir",
+            "build/crown-four",
+            "-R",
+            "native-crown-four-mate-in-four|native-game-catalog-contract",
+            "--output-on-failure"
+          ],
+          "timeout_seconds": 300
+        }
+      ]
+    }
+  ]
+}
