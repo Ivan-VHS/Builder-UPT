@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "task_id": "2027-01-01-dak-anthem-mobile-os-platform",
+  "repository": "Ivan-VHS/Builder-UPT",
+  "contribution": "Add a reproducible, reviewed DAK Anthem build and artifact-receipt contract that binds toolchain versions, target architecture/class, exact profile status, timeouts, output hashes and verification evidence.",
+  "deliverables": [
+    "docs/DAK_ANTHEM_REPRODUCIBLE_BUILD_PROFILE_V1.md",
+    "docs/DAK_ANTHEM_BUILD_RECEIPT_V1.schema.json",
+    ".portfolio/task.json"
+  ],
+  "evidence": "Reproducible build profile and receipt schema committed to main: document 42ac759da7e67feb3609f3b304dfe634fe6229d90182dbb2cfc9fc8c3737f26c and schema bea811a994774ec6710f496ea9e9cedee8dfbb5fb6cb6a877c18ea7908b64661. No Anthem image was built in this task.",
+  "status": "implemented"
+}
