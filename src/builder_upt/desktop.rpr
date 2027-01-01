@@ -31,7 +31,7 @@ make PANEL_HI := "#171B1F"
 make LINE := "#343A40"
 make TEXT := "#F5F6F4"
 make MUTED := "#A4ACB0"
-make ACCENT := "#F4D34E"
+make ACCENT := "#71A8F8"
 make GREEN := "#85C99A"
 make RED := "#E17D75"
 # class BuilderWorkbench(tk.Tk)
@@ -84,12 +84,12 @@ craft BuilderWorkbench___style(self) {
     make _ := style["configure"]("TLabel", PANEL, TEXT)
     make _ := style["configure"]("Muted.TLabel", PANEL, MUTED)
     make _ := style["configure"]("Accent.TButton", ACCENT, "#101214", [15, 14], 0, ["Segoe UI Semibold", 10])
-    make _ := style["map"]("Accent.TButton", [["active", "#FFE27A"], ["disabled", "#645A20"]])
-    make _ := style["configure"]("Quiet.TButton", PANEL_HI, TEXT, [12, 13], 0)
+    make _ := style["map"]("Accent.TButton", [["active", "#9BC3FA"], ["disabled", "#334B68"]])
+    make _ := style["configure"]("Quiet.TButton", PANEL_HI, TEXT, [14, 14], 0)
     make _ := style["map"]("Quiet.TButton", [["active", "#29323B"]])
-    make _ := style["configure"]("Treeview", PANEL, PANEL, TEXT, 40, 0, ["Segoe UI", 9])
+    make _ := style["configure"]("Treeview", PANEL, PANEL, TEXT, 42, 0, ["Segoe UI", 9])
     make _ := style["configure"]("Treeview.Heading", PANEL_HI, MUTED, "flat", [10, 8], ["Segoe UI Semibold", 9])
-    make _ := style["map"]("Treeview", [["selected", "#3B3520"]], [["selected", TEXT]])
+    make _ := style["map"]("Treeview", [["selected", "#233851"]], [["selected", TEXT]])
     make _ := style["configure"]("TEntry", [11, 11], "#0B0E11", TEXT, ACCENT)
     make _ := style["configure"]("TCombobox", [11, 11], "#0B0E11", TEXT, ACCENT)
 }
