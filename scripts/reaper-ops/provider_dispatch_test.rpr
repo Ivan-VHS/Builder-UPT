@@ -1,0 +1,17 @@
+import "../provider_dispatch.rpr" as provider
+
+make build_resolve_order := provider["provider_dispatch"]("build.resolve_order", [[["compile",[],"gcc","source-sha","app"],["test",["compile"],"ctest","source-sha","report"]]])
+assert(build_resolve_order[0] == "reaper.provider-result.v1" and build_resolve_order[3] == "ok" and build_resolve_order[4][0] == "ok", "build.resolve_order dispatch failed")
+make build_cn_timeout_valid := provider["provider_dispatch"]("build.cn_timeout_valid", [60,1,3600])
+assert(build_cn_timeout_valid[0] == "reaper.provider-result.v1" and build_cn_timeout_valid[3] == "ok" and build_cn_timeout_valid[4] == true, "build.cn_timeout_valid dispatch failed")
+make build_cn_resource_budget := provider["provider_dispatch"]("build.cn_resource_budget", [512,1024,4,8])
+assert(build_cn_resource_budget[0] == "reaper.provider-result.v1" and build_cn_resource_budget[3] == "ok" and build_cn_resource_budget[4] == true, "build.cn_resource_budget dispatch failed")
+make build_cn_shell_execution_allowed := provider["provider_dispatch"]("build.cn_shell_execution_allowed", [false,true,true])
+assert(build_cn_shell_execution_allowed[0] == "reaper.provider-result.v1" and build_cn_shell_execution_allowed[3] == "ok" and build_cn_shell_execution_allowed[4] == false, "build.cn_shell_execution_allowed dispatch failed")
+make build_cn_ci_gate := provider["provider_dispatch"]("build.cn_ci_gate", [true,true,true,true])
+assert(build_cn_ci_gate[0] == "reaper.provider-result.v1" and build_cn_ci_gate[3] == "ok" and build_cn_ci_gate[4] == true, "build.cn_ci_gate dispatch failed")
+make bad_arity := provider["provider_dispatch"]("build.resolve_order", [])
+assert(bad_arity[3] == "error" and bad_arity[4] == "invalid-arity", "argument arity must be validated")
+make unknown := provider["provider_dispatch"]("unknown.operation", [])
+assert(unknown[3] == "error" and unknown[4] == "unknown-operation", "unknown operation must fail closed")
+emit "BUILDER-UPT_REAPER_PROVIDER_DISPATCH_V1:PASS"
