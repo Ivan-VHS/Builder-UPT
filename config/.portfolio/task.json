@@ -1,11 +1,12 @@
 {
   "schema_version": 1,
-  "task_id": "2027-01-01-hyr-reaper-runtime-expansion-v2",
+  "task_id": "2027-01-01-potreby-voicebank-workstream",
   "repository": "Ivan-VHS/Builder-UPT",
-  "contribution": "Publish a guarded build plan covering HYR C17 targets, independent audio API families, optional SDL2/image codec providers, Zig 0.17.1 tests and Reaper reference/VM policy checks.",
+  "contribution": "Specify a guarded build and release plan for the Potreby voice pack, including archive hash verification, safe extraction, clip-bank validation, CMake asset-copy verification and release receipt requirements.",
   "deliverables": [
-    "docs/HYR_RUNTIME_V2_BUILD_PLAN.md"
+    "docs/build/POTREBY_VOICE_BANK_PACKAGE_PLAN.md",
+    "config/build-plans/potreby-voice-bank.v1.json"
   ],
-  "evidence": "GitHub commit e0d15cfca719553b804b7876041694b25c692aadba8d1cd87f0a45858277f6a4 adds the build plan. Its execution and schema validation remain pending; the plan explicitly distinguishes Python used to run Reaper CI from the Python-free HYR distribution.",
+  "evidence": "Branch feature/potreby-voicebank-support-2027-01-01 adds the ordered packaging plan and build-plan data. Execution by Builder-UPT and a release receipt are pending.",
   "status": "implemented"
 }
