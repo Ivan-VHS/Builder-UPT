@@ -1,0 +1,6 @@
+import "provider_adapter_v1.rpr" as adapter
+make descriptor := adapter["provider_descriptor"]()
+assert(descriptor["provider_id"] == "builder-upt")
+assert(descriptor["qualification_status"] == "pending_native_execution")
+assert(adapter["provider_call"]("unknown.operation", []) == ["ERR", "BUILDER_UPT_PROVIDER_UNKNOWN_OPERATION"])
+emit "Builder-UPT Reaper provider adapter tests: PASS"
