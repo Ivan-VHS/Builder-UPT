@@ -80,3 +80,29 @@ def test_control_characters_in_artifact_path_are_rejected(tmp_path):
     for control in (chr(0), chr(10), chr(127)):
         with pytest.raises(SafetyError):
             validate_relative_artifact(tmp_path, "build" + control + "artifact.bin")
+
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "build/payload:stream.dll",
+        "build/CON.txt",
+        "build/PRN",
+        "build/AUX.data",
+        "build/NUL.log",
+        "build/COM1.dll",
+        "build/LPT9.bin",
+        "build/trailing./artifact.bin",
+        "build/trailing /artifact.bin",
+        "build/bad?.bin",
+    ],
+)
+def test_nonportable_windows_artifact_paths_are_rejected(tmp_path, relative):
+    with pytest.raises(SafetyError):
+        validate_relative_artifact(tmp_path, relative)
+
+
+@pytest.mark.parametrize("relative", ["build/control.exe", "build/converter.exe", "build/lpt0.bin"])
+def test_valid_windows_compatible_artifact_paths_are_allowed(tmp_path, relative):
+    assert validate_relative_artifact(tmp_path, relative) == (tmp_path / relative).resolve()
