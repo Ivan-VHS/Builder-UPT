@@ -1,8 +1,6 @@
 <!-- Builder-UPT README · 简体中文 · top-tier repository identity v1 -->
 <div align="center">
 <img src="config/BUILDER_UPT_PIPELINE.svg" alt="Builder-UPT build and release pipeline" width="100%" />
-<img src="docs/screenshots/Builder-UPT-1.1.0-GUI.png" alt="Builder-UPT 1.1.0 desktop workbench" width="100%" />
-
 # Builder-UPT 1.1.0 — 本地构建与发布编排器
 
 **发现工具链，规划可复现构建，验证产物，打包便携式发布版本。**
