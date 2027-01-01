@@ -1,0 +1,54 @@
+{
+  "schema": "ivhs.builder-upt.voice-bank-package-plan.v1",
+  "project": "Ivan-VHS/Potreby",
+  "source_archive": "potreby_voice_pack_install.zip",
+  "target_resource_root": "src/02-Current-Source/v0.4.0/assets/audio/voices/",
+  "stages": [
+    {
+      "id": "verify_archive_hash",
+      "required": true
+    },
+    {
+      "id": "inspect_archive_paths",
+      "required": true
+    },
+    {
+      "id": "extract_to_repository_root",
+      "required": true
+    },
+    {
+      "id": "validate_phrase_banks",
+      "required": true,
+      "expect": {
+        "low": 67,
+        "high": 67
+      }
+    },
+    {
+      "id": "validate_media_format",
+      "required": true,
+      "expect": {
+        "sample_rate_hz": 48000,
+        "channels": 2,
+        "layout": "dual_mono"
+      }
+    },
+    {
+      "id": "build_linux_or_windows_host",
+      "required": true
+    },
+    {
+      "id": "verify_cmake_asset_copy",
+      "required": true
+    },
+    {
+      "id": "record_release_receipt",
+      "required": true
+    }
+  ],
+  "runtime_fallback": {
+    "missing_pack": "application_stays_operational_and_silent",
+    "missing_player": "application_stays_operational_and_silent"
+  },
+  "no_build_time_dsp": true
+}
