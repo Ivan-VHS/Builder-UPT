@@ -9,7 +9,7 @@
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
 <img src="https://img.shields.io/badge/Version-1.1.0-171717?style=for-the-badge" alt="Version 1.1.0" />
-<img src="https://img.shields.io/badge/Runtime-Python%203.11%2B-f0c94a?style=for-the-badge" alt="Python 3.11+" />
+<img src="https://img.shields.io/badge/Runtime-Reaper%20%28.rpr%29-f0c94a?style=for-the-badge" alt="Reaper source runtime" />
 <img src="https://img.shields.io/badge/Interface-Desktop%20%2B%20CLI-171717?style=for-the-badge" alt="Desktop and CLI" />
 <img src="https://img.shields.io/badge/README-4_languages-f0c94a?style=for-the-badge" alt="Four languages" />
 </div>
@@ -35,8 +35,8 @@ Inspect project → initialize or review manifest → resolve toolchains → val
 
 ## Requirements
 
-- Python 3.11 or newer.
-- Tk support for the desktop workbench.
+- Reaper CLI/runtime for `.rpr` modules.
+- A supported native desktop host for the workbench UI.
 - The compiler or build system required by the project being built.
 - CMake 3.16+ and a C++ compiler only for the included integration example.
 
@@ -47,7 +47,7 @@ Builder-UPT has no mandatory third-party runtime dependencies. Test and packagin
 Install the test extra:
 
 ```sh
-python -m pip install ".[test]"
+reaper builder_upt/__main__.rpr
 ```
 
 Inspect a project and create a manifest:
@@ -74,7 +74,7 @@ Package a publishable folder and run diagnostics:
 ```sh
 builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --version 1.2.0 --platform windows --arch x64
 builder-upt doctor
-python -m pytest
+reaper tests/application_core.rpr
 ```
 
 ## Safety model
@@ -95,6 +95,14 @@ A reviewed plan is not a guarantee that an arbitrary third-party build is safe. 
 - [Security](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 - [License](LICENSE)
+
+
+Reaper owns build graphs, planning, safety decisions, execution receipts and artifact policy. A native process adapter may launch approved toolchains only through bounded argument arrays.
+
+## Reaper-first architecture
+
+Reaper (`.rpr`) is the canonical language for this repository's application logic, domain rules, workflow orchestration, validation, tests and developer tools. Native components are retained only for the documented platform, ABI, hardware, rendering, media or real-time boundaries. Python is not an accepted target dependency for shipped runtime or first-party tooling; remaining legacy paths are migration work and must be replaced behavior-first with parity evidence. See [Reaper-first architecture](docs/REAPER_FIRST_ARCHITECTURE_V1.md).
+
 
 ## Maintainer
 
