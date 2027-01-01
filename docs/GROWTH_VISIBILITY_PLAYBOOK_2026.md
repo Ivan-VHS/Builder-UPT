@@ -60,3 +60,38 @@ Run `python growth/search_visibility_audit.py` from the repository root. No publ
 5. Review first verified build, repeat use, failure recovery time and support load monthly.
 
 **Primary conversion:** A maintainer discovers a project toolchain, reviews the planned steps, executes an explicitly approved build and verifies its packaged artifacts.
+
+
+## 2027 market positioning, enterprise offer and competitive plan
+
+### Market position
+Position Builder-UPT as a **local build-orchestration and release-packaging workbench that makes build execution reviewable before it runs**. Its wedge is the inspect → manifest → deterministic plan → explicit approval → bounded execution → receipt → artifact verification sequence. It is not a hosted CI service and does not replace every team's build system.
+
+**Primary buyers:** software maintainers, platform engineering teams, build/release engineers, consultants and teams maintaining multi-language desktop applications. **Daily users:** developers preparing repeatable local builds and release packages.
+
+### Competitive frame
+The adjacent market includes GitHub Actions and Buildkite for hosted/managed CI, and Dagger and Earthly for portable pipeline execution. These systems are stronger at remote execution and shared CI infrastructure. Builder-UPT should not claim the same remote-agent scale or hermetic isolation. It should win the local handoff: inspect diverse projects, review the exact commands, approve execution, preserve receipts and verify packaged outputs. References: [GitHub Actions](https://github.com/features/actions), [Buildkite](https://www.buildkite.com/), [Dagger](https://docs.dagger.io/getting-started/introduction/), [Earthly](https://earthly.dev/).
+
+### Enterprise packaging
+- **Developer:** local CLI/Workbench, project discovery, manifest validation, plan review and portable packaging.
+- **Team Build Governance (future):** shared manifest templates, approved toolchain policies, artifact retention and team support.
+- **Enterprise (gated):** self-hosted coordination, signed policy bundles, isolated worker profiles, identity/RBAC, audit retention, secret integration, provenance/SBOM exports and a support SLA.
+
+Do not claim remote agents, sandboxing arbitrary build code, hermeticity, signed provenance, automatic toolchain installation or supply-chain certification unless the exact feature is implemented, tested and documented.
+
+### SaaS fit and revenue model
+Keep execution **local or customer-hosted by default**. A later SaaS companion could store approved manifests, team policies and execution receipts while customer-controlled workers perform builds. This preserves data/control boundaries and avoids turning a small desktop utility into a cloud dependency. Validate with platform teams before building multi-tenancy. Initial commercial models: team/enterprise license, deployment support and custom toolchain integration; do not charge for ordinary local CLI access until the value boundary is clear.
+
+### SEO and conversion architecture
+Build a pillar page for local build orchestration, supported by task pages for CMake/Cargo/.NET/Python project inspection, declarative build manifests, deterministic build plans, approved command execution, artifact hash verification and portable ZIP packaging. Target phrases: local build automation, build orchestration tool, reproducible build manifest, artifact verification SHA-256, multi-language project builder, portable release packaging. Include sanitized manifest examples and full command/output walkthroughs. Conversion action: inspect a project → generate a manifest → review the plan → approve one build → verify the package.
+
+### Market activity: first 90 days
+1. **Days 1–30:** publish a 3-minute inspect-to-package demo and a reusable example manifest for a multi-language sample project.
+2. **Days 31–60:** publish tutorials for CMake, Cargo and Python projects; invite maintainers to test plan readability and failure receipts.
+3. **Days 61–90:** recruit a small platform-engineering cohort, publish a case study using controlled before/after task times and prioritize integrations requested by more than one evaluator.
+
+### Growth scorecard
+Measure first valid plan, first approved build, first verified package, plan-to-build conversion, failed-step diagnosis time, packaging verification pass rate, repeat project use, support burden and qualified team evaluations. Compare time savings only under matched project/toolchain conditions.
+
+### Proof gates
+Keep command approval, timeout, path/symlink validation, artifact hash verification and packaging exclusions visible in the product story. A workflow recipe is not proof of a successful build on every external toolchain.
