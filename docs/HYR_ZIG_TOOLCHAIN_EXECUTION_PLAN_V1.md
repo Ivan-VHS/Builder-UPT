@@ -36,3 +36,15 @@ Fail configuration if Zig is explicitly enabled but unavailable. Do not silently
 ## Exclusion rule
 
 Do not invoke Python, pip, virtual environments, Python build backends or Python-generated source for this HopeYouRise plan. This does not redefine toolchains for Builder-UPT itself.
+
+## Additional C17 test target
+
+The native library now includes `input.c`, `hyr_combat.c`, `hyr_ai.c`, `hyr_particles.c`, `hyr_camera_rig.c` and `hyr_system_graph.c`. CMake must build them as part of `hyr` and run the `test_runtime_expansion` executable through CTest.
+
+After the complete native suite, the focused regression can be re-run with:
+
+```sh
+ctest --test-dir build/hyr --output-on-failure -R hyr-test_runtime_expansion
+```
+
+The focused run is diagnostic only; release acceptance still requires the complete CTest matrix, ASan/UBSan and the configured Zig/editor checks on the same commit.
