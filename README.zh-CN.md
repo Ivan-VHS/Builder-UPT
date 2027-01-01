@@ -9,7 +9,7 @@
 [English](README.md) · [Українська](README.uk.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
 <img src="https://img.shields.io/badge/Version-1.1.0-171717?style=for-the-badge" alt="版本 1.1.0" />
-<img src="https://img.shields.io/badge/Runtime-Python%203.11%2B-f0c94a?style=for-the-badge" alt="Python 3.11+" />
+<img src="https://img.shields.io/badge/Runtime-Reaper%20%28.rpr%29-f0c94a?style=for-the-badge" alt="Reaper source runtime" />
 <img src="https://img.shields.io/badge/Interface-Desktop%20%2B%20CLI-171717?style=for-the-badge" alt="桌面与 CLI" />
 <img src="https://img.shields.io/badge/README-4_languages-f0c94a?style=for-the-badge" alt="四种语言" />
 </div>
@@ -35,8 +35,8 @@ Builder-UPT 是一套本地构建与发布工作台。Tk 桌面界面和 CLI 使
 
 ## 系统要求
 
-- Python 3.11 或更高版本。
-- 桌面工作台需要 Tk 支持。
+- `.rpr` 模块需要 Reaper CLI/runtime。
+- 需要受支持的原生桌面外壳。
 - 被构建项目所需的编译器或构建系统。
 - 只有使用内置集成示例时才需要 CMake 3.16+ 和 C++ 编译器。
 
@@ -47,7 +47,7 @@ Builder-UPT 没有强制性的第三方运行时依赖。测试与打包附加�
 安装测试附加项：
 
 ```sh
-python -m pip install ".[test]"
+reaper builder_upt/__main__.rpr
 ```
 
 检查项目并创建清单：
@@ -74,7 +74,7 @@ builder-upt build ./path/to/project --yes
 ```sh
 builder-upt package ./path/to/publishable-folder --output ./dist --name MyApp --version 1.2.0 --platform windows --arch x64
 builder-upt doctor
-python -m pytest
+reaper tests/application_core.rpr
 ```
 
 ## 安全模型
