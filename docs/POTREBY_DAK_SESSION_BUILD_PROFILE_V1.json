@@ -24,14 +24,14 @@
   },
   "configure": [
     "cmake -S src/system-layer -B build/system-layer -DBUILD_TESTING=ON",
-    "cmake -S src/projects/potreby/session-contract -B build/potreby -DBUILD_TESTING=ON",
+    "cmake -S src/projects/potreby/session-contract -B build/potreby-session -DBUILD_TESTING=ON",
     "cmake -S src/engine/hyr -B build/hyr -DBUILD_TESTING=ON"
   ],
   "build_and_test": [
     "cmake --build build/system-layer --parallel 2",
     "ctest --test-dir build/system-layer --output-on-failure",
-    "cmake --build build/potreby-session --target dak_potreby_session_tests --parallel 2",
-    "ctest --test-dir build/potreby-session --output-on-failure -R dak-potreby-dak-session",
+    "cmake --build build/potreby-session-session --target dak_potreby_session_tests --parallel 2",
+    "ctest --test-dir build/potreby-session-session --output-on-failure -R dak-potreby-dak-session",
     "cmake --build build/hyr --target test_hyr_host_session --parallel 2",
     "ctest --test-dir build/hyr --output-on-failure -R hyr-test_hyr_host_session"
   ],
