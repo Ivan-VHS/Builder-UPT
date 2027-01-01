@@ -55,7 +55,11 @@
     "reject_duplicate_terminal_knockout_2": true,
     "build_and_music_tests_required": true,
     "public_release_requires_rights_clearance": true,
-    "keep_mp3_out_of_public_archive_until_clearance": true
+    "keep_mp3_out_of_public_archive_until_clearance": true,
+    "all_six_tracks_reachable_from_gameplay": true,
+    "menu_screens_resolve_to_silence": true,
+    "training_menu_silent_training_match_uses_sambo": true,
+    "stop_playback_on_match_exit": true
   },
   "receipt_fields": [
     "source_archive_sha256",
@@ -64,7 +68,11 @@
     "build_id",
     "test_run_url",
     "rights_review_state",
-    "public_payload_included"
+    "public_payload_included",
+    "gameplay_only_verified",
+    "menu_silence_tests_passed",
+    "all_six_tracks_covered_by_gameplay_tests"
   ],
-  "output_receipt": "potreby-soundtrack-stage-receipt.v1.json"
+  "output_receipt": "potreby-soundtrack-stage-receipt.v1.json",
+  "playback_scope": "active-Fight-screen-only"
 }
