@@ -15,10 +15,8 @@ export craft rift_pack_manifest_valid(manifest) {
     when kind(manifest) != "list" or size(manifest) != 11 { yield false }
     when manifest[0] != "dak.illidia-game-package.v1" or
          manifest[1] != "rift-warden" or manifest[2] != "Reaper" or
-         not rift_pack_text(manifest[3], 256) or
-         not contains(manifest[3], ".rpr") or
-         not rift_pack_text(manifest[4], 256) or
-         not contains(manifest[4], ".rpr") or
+         manifest[3] != "src/applications/illidia/games/rift_warden.rpr" or
+         manifest[4] != "tests/rift_warden_game.rpr" or
          not rift_pack_hash_valid(manifest[5]) or
          not rift_pack_hash_valid(manifest[6]) or
          not contains(["pending", "pass", "fail"], manifest[7]) or
