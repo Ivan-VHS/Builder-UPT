@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "project": "Builder-UPT",
+  "role": "Build/release process explainer and artifact-evidence media pipeline",
+  "asset_domains": [
+    "Toolchain discovery, project manifests and validated build plans",
+    "Bounded build execution, step receipts and diagnostic output",
+    "Artifact hashing, archive verification and portable release packaging"
+  ],
+  "visual_identity": "clean engineering release-console visuals; structured pipeline steps; verifiable artifact callouts",
+  "continuity_locks": [
+    "A reviewed plan is not proof that a build ran or succeeded.",
+    "Never synthesize success logs, hashes, release signatures or toolchain versions.",
+    "Keep secrets, private keys, access tokens and absolute local paths out of generated frames."
+  ],
+  "quality_gates": [
+    "Each displayed status maps to a real execution receipt or is labelled illustrative.",
+    "Artifact paths and hashes remain byte-for-byte consistent with evidence.",
+    "Failure, timeout and skipped states are shown without being converted to success."
+  ],
+  "generation": {
+    "gif": {
+      "default_duration_seconds": 4,
+      "max_duration_seconds": 8,
+      "default_fps": 12,
+      "default_aspect_ratio": "1:1",
+      "aspect_ratios": [
+        "1:1",
+        "4:5",
+        "9:16",
+        "16:9"
+      ]
+    },
+    "video": {
+      "default_duration_seconds": 30,
+      "max_duration_seconds": 180,
+      "default_fps": 24,
+      "default_aspect_ratio": "16:9",
+      "aspect_ratios": [
+        "16:9",
+        "9:16",
+        "1:1",
+        "4:5",
+        "21:9"
+      ]
+    }
+  },
+  "limits": {
+    "max_frames": 2400,
+    "max_dimension": 4096,
+    "max_output_bytes": 1073741824
+  }
+}
