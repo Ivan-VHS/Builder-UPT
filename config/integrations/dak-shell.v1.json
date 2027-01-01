@@ -1,0 +1,35 @@
+{
+  "schema": "dak.shell.peer-integration.v1",
+  "version": 1,
+  "repository": "Ivan-VHS/Builder-UPT",
+  "owner": "Ivan-VHS/Builder-UPT",
+  "role": "portable-packaging-and-integrity",
+  "surface": "Portable archive and artifact verification recipes",
+  "status": "contract-prepared-adapter-verification-required",
+  "platforms": [
+    "Windows",
+    "Linux",
+    "macOS",
+    "Android build outputs"
+  ],
+  "capabilities": [
+    "Package inventory",
+    "SHA-256 manifest checks",
+    "Path/symlink/secret exclusion rules"
+  ],
+  "authority": "bounded local build workspace",
+  "verification": [
+    "reaper builder_upt/__main__.rpr",
+    "builder-upt doctor"
+  ],
+  "non_goals": [
+    "No signing keys in repository",
+    "Packaging does not certify runtime compatibility"
+  ],
+  "contract_rules": [
+    "Expose only versioned public APIs and bounded outputs.",
+    "Catalogue presence is not proof of executable capability.",
+    "Do not mark runtime adapters verified until named tests pass.",
+    "Preserve the repository product identity and single-owner boundaries."
+  ]
+}
