@@ -1,4 +1,4 @@
-import "../provider_dispatch.rpr" as provider
+import "provider_dispatch.rpr" as provider
 
 make build_resolve_order := provider["provider_dispatch"]("build.resolve_order", [[["compile",[],"gcc","source-sha","app"],["test",["compile"],"ctest","source-sha","report"]]])
 assert(build_resolve_order[0] == "reaper.provider-result.v1" and build_resolve_order[3] == "ok" and build_resolve_order[4][0] == "ok", "build.resolve_order dispatch failed")
