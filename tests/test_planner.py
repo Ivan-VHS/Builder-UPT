@@ -41,3 +41,74 @@ def test_plan_is_only_a_plan():
 def test_experimental_target_is_blocked():
     with pytest.raises(PlanError):
         build_plan("demo", {"target_id": "preview", "maturity": "experimental"}, steps())
+
+def test_duplicate_dependencies_and_self_edges_are_rejected():
+    duplicate = steps()
+    duplicate[1]["dependencies"] = ["configure", "configure"]
+    with pytest.raises(PlanError, match="duplicate dependency"):
+        resolve_order(duplicate)
+
+    self_edge = steps()
+    self_edge[0]["dependencies"] = ["configure"]
+    with pytest.raises(PlanError, match="cannot depend on itself"):
+        resolve_order(self_edge)
+
+
+def test_malformed_step_shape_is_reported_as_plan_error():
+    with pytest.raises(PlanError, match="malformed build step"):
+        resolve_order([None])
+
+    missing_id = [{"dependencies": [], "argv": ["echo"]}]
+    with pytest.raises(PlanError, match="step identifier"):
+        resolve_order(missing_id)
+
+
+def test_build_plan_rejects_non_mapping_target():
+    with pytest.raises(PlanError, match="target definition"):
+        build_plan("demo", None, steps())
+
+
+
+def test_kahn_order_is_stable_when_new_nodes_become_ready():
+    graph = [
+        {"step_id": "a", "dependencies": ["b"], "argv": ["a"]},
+        {"step_id": "b", "dependencies": [], "argv": ["b"]},
+        {"step_id": "c", "dependencies": [], "argv": ["c"]},
+        {"step_id": "d", "dependencies": ["b", "c"], "argv": ["d"]},
+    ]
+    assert resolve_order(graph) == ["b", "a", "c", "d"]
+
+
+def test_large_chain_is_planned_without_recursive_depth():
+    graph = []
+    for index in range(512):
+        graph.append(
+            {
+                "step_id": f"step-{index}",
+                "dependencies": [] if index == 0 else [f"step-{index - 1}"],
+                "argv": ["python", "--version"],
+            }
+        )
+    ordered = resolve_order(graph)
+    assert len(ordered) == 512
+    assert ordered[0] == "step-0"
+    assert ordered[-1] == "step-511"
+
+
+def test_plan_fingerprint_is_stable_and_changes_with_arguments():
+    first = build_plan("demo", {"target_id": "linux-x64", "maturity": "verified"}, steps())
+    second = build_plan("demo", {"target_id": "linux-x64", "maturity": "verified"}, steps())
+    assert first.plan_sha256 == second.plan_sha256
+    assert first.as_dict()["plan_sha256"] == first.plan_sha256
+
+    changed = steps()
+    changed[-1]["argv"] = ["python", "-m", "zipfile", "-c"]
+    third = build_plan("demo", {"target_id": "linux-x64", "maturity": "verified"}, changed)
+    assert third.plan_sha256 != first.plan_sha256
+
+
+def test_plan_rejects_invalid_step_fields_as_plan_error():
+    invalid = steps()
+    invalid[0]["timeout_seconds"] = True
+    with pytest.raises(PlanError, match="malformed build step fields"):
+        build_plan("demo", {"target_id": "linux-x64", "maturity": "partial"}, invalid)

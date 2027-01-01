@@ -1,4 +1,4 @@
-"""Cross-platform advisory file locks for Builder-UPT output ownership."""
+"""Cross-platform advisory locks for Builder-UPT output ownership."""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ from .errors import SafetyError
 def exclusive_file_lock(path: Path) -> Iterator[None]:
     """Hold a non-blocking OS lock until the context exits.
 
-    The file is intentionally retained: deleting a locked file can let a
-    second process lock a new inode while the first still owns the old one.
-    Operating-system locks are released automatically if a process crashes.
+    The lock file is retained to avoid inode replacement races. On POSIX,
+    O_NOFOLLOW prevents opening a symlink supplied in the output directory.
+    The first byte is reserved for the OS lock; process metadata follows it.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -69,12 +69,13 @@ def exclusive_file_lock(path: Path) -> Iterator[None]:
 
                 fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             locked = True
-            stream.seek(0)
-            stream.truncate()
-            stream.write(f"pid={os.getpid()}\n".encode("ascii"))
-            stream.flush()
         except (ImportError, OSError) as exc:
             raise SafetyError(f"Build output is already locked: {path}") from exc
+
+        stream.seek(1)
+        stream.truncate()
+        stream.write(f"pid={os.getpid()}\n".encode("ascii"))
+        stream.flush()
         yield
     finally:
         if locked:

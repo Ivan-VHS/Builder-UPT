@@ -1,7 +1,5 @@
 """Builder-UPT native desktop workbench. Built with Python's Tk toolkit."""
 from __future__ import annotations
-import contextlib
-import io
 import json
 import queue
 import sys
@@ -11,13 +9,12 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
 from builder_upt.detect import detect_project, inventory
-from builder_upt.cli import main as cli_main
 from builder_upt.errors import BuilderError
 from builder_upt.executor import run_plan
 from builder_upt.manifest import load_manifest
 from builder_upt.planner import build_plan
 from builder_upt.safety import safe_output_root
-from builder_upt.executor import default_cache_root
+from builder_upt.executor import default_cache_root, project_cache_path
 
 _SOVEREIGN_UI_DIR = Path(__file__).resolve().parents[1] / "design-system" / "sovereign"
 if _SOVEREIGN_UI_DIR.is_dir():
@@ -438,6 +435,10 @@ class BuilderWorkbench(tk.Tk):
         build_menu.add_command(label="Validate build plan", accelerator="Ctrl+R", command=self.prepare_build)
         build_menu.add_command(label="Run approved build…", command=self.start_build)
         build_menu.add_command(label="Create portable package…", command=self.package_project)
+        build_menu.add_separator()
+        build_menu.add_command(label="Verify build receipt…", command=self.verify_receipt)
+        build_menu.add_command(label="Verify portable ZIP…", command=self.verify_package)
+        build_menu.add_command(label="Verify checksum tree…", command=self.verify_checksums)
         menu.add_cascade(label="Build", menu=build_menu)
 
         tools_menu = tk.Menu(menu, tearoff=False, bg=PANEL, fg=TEXT,
@@ -636,12 +637,18 @@ class BuilderWorkbench(tk.Tk):
         self.target_var.set(f"Detected: {self.project.kind}")
 
     def prepare_build(self) -> None:
+        if self.busy:
+            return
         if not self.project:
             messagebox.showinfo("No project", "Open a project folder first.", parent=self)
             return
         path = self.project.root / "builder-upt.json"
         if not path.is_file():
-            messagebox.showwarning("Manifest required", "Run `builder-upt init` in this project, then review builder-upt.json.", parent=self)
+            messagebox.showwarning(
+                "Manifest required",
+                "Run builder-upt init in this project, then review builder-upt.json.",
+                parent=self,
+            )
             return
         try:
             self.manifest = load_manifest(path)
@@ -716,8 +723,7 @@ class BuilderWorkbench(tk.Tk):
         self._set_pipeline("BUILD", {"INSPECT", "PLAN", "REVIEW"})
         threading.Thread(target=self._build_worker, daemon=True).start()
 
-    def _build_worker(self) -> None:
-        assert self.project and self.plan
+    def _build_worker(self, plan: Any, project_root: Path) -> None:
         try:
             receipt = run_plan(
                 self.plan,
@@ -790,9 +796,13 @@ class BuilderWorkbench(tk.Tk):
             return
         if not self.project:
             return
-        destination = filedialog.asksaveasfilename(parent=self, title="Create portable ZIP",
-            initialfile=f"{self.project.name}-portable.zip", defaultextension=".zip",
-            filetypes=[("ZIP archive", "*.zip")])
+        destination = filedialog.asksaveasfilename(
+            parent=self,
+            title="Create portable ZIP",
+            initialfile=f"{self.project.name}-portable.zip",
+            defaultextension=".zip",
+            filetypes=[("ZIP archive", "*.zip")],
+        )
         if not destination:
             return
         try:

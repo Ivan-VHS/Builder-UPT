@@ -74,40 +74,57 @@ def _cmd_build(args: argparse.Namespace) -> int:
     data, plan = _load_plan(root, args.target)
     if not args.yes:
         raise BuilderError("Build not started. Use --yes after reviewing `builder-upt plan`.")
-    # Placeholder interpolation is deliberately constrained to known output token.
-    import dataclasses
-    output = Path(args.output).expanduser().resolve() if args.output else None
-    from .safety import safe_output_root
-    root_out = safe_output_root(default_cache_root(), root, output)
-    root_out.mkdir(parents=True, exist_ok=True)
-    steps = []
-    for step in plan.ordered_steps:
-        argv = tuple(part.replace("{output}", str(root_out)) for part in step.argv)
-        steps.append(dataclasses.replace(step, argv=argv))
-    plan = dataclasses.replace(plan, ordered_steps=tuple(steps))
-    receipt = run_plan(plan, root, output=root_out, confirm=True, log=print)
+    output = Path(args.output).expanduser() if args.output else None
+    # Keep the reviewed plan immutable. The executor expands only the two
+    # documented path tokens after deriving the safe external output root.
+    receipt = run_plan(plan, root, output=output, confirm=True, log=print)
     print(json.dumps(receipt, indent=2, ensure_ascii=False))
     return 0
 
 def _cmd_package(args: argparse.Namespace) -> int:
-    source = Path(args.source).expanduser().resolve()
-    output_dir = (Path(args.output).expanduser().resolve() if args.output else
-                  default_cache_root() / "Builder-UPT" / "packages")
+    source = Path(args.source).expanduser()
+    if source.is_symlink():
+        raise BuilderError("Package source must not be a symbolic link")
+    output_dir = (
+        Path(args.output).expanduser()
+        if args.output
+        else default_cache_root() / "Builder-UPT" / "packages"
+    )
+    if output_dir.is_symlink():
+        raise BuilderError("Package output directory must not be a symbolic link")
     def safe_label(value: str, fallback: str) -> str:
         label = re.sub(r"[^A-Za-z0-9._-]+", "-", value.strip()).strip(".-_")
         if not label or label in {".", ".."}:
             return fallback
         return label
     package_name = safe_label(args.name or source.name, source.name)
-    version = safe_label(args.version, "0.1.0")
+    version = safe_label(args.version, __version__)
     target_platform = safe_label(args.platform, platform.system().lower())
     target_arch = safe_label(args.arch, platform.machine().lower())
     target = output_dir / f"{package_name}-{version}-{target_platform}-{target_arch}.zip"
-    result = create_portable_zip(source, target, product_name=package_name, version=version,
-                                 platform=target_platform, arch=target_arch)
+    result = create_portable_zip(
+        source,
+        target,
+        product_name=package_name,
+        version=version,
+        platform=target_platform,
+        arch=target_arch,
+        reproducible=args.reproducible,
+    )
     write_checksums(output_dir)
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0
+
+def _cmd_verify(args: argparse.Namespace) -> int:
+    if args.receipt is not None:
+        report = verify_build_receipt(args.receipt)
+    elif args.package is not None:
+        report = verify_portable_zip(args.package)
+    else:
+        report = verify_checksums(args.checksums)
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0
+
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
     print(json.dumps(diagnostics(), indent=2, ensure_ascii=False))
@@ -179,10 +196,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("source")
     p.add_argument("--output", default=None, help="Output directory (defaults to the per-user Builder-UPT package cache)")
     p.add_argument("--name")
-    p.add_argument("--version", default="0.1.0")
+    p.add_argument("--version", default=__version__)
     p.add_argument("--platform", default=platform.system().lower())
     p.add_argument("--arch", default=platform.machine().lower())
+    p.add_argument(
+        "--reproducible",
+        action="store_true",
+        help="Create byte-identical ZIP output for identical files and metadata",
+    )
     p.set_defaults(func=_cmd_package)
+    p = sub.add_parser("verify", help="Verify build receipts, portable archives or checksum trees")
+    verify_group = p.add_mutually_exclusive_group(required=True)
+    verify_group.add_argument("--receipt", type=Path, help="Verify a build receipt and its artifact bytes")
+    verify_group.add_argument("--package", type=Path, help="Verify a Builder-UPT portable ZIP")
+    verify_group.add_argument("--checksums", type=Path, help="Verify SHA256SUMS.txt and the recursive file tree")
+    p.set_defaults(func=_cmd_verify)
     p = sub.add_parser("doctor", help="Report host and installed toolchains")
     p.set_defaults(func=_cmd_doctor)
     p = sub.add_parser("runtime", help="Evaluate runtime load policy from an explicit host snapshot")

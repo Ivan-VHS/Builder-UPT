@@ -16,20 +16,24 @@
     },
     "project_id": {
       "type": "string",
-      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+      "maxLength": 64
     },
     "name": {
       "type": "string",
       "minLength": 1,
-      "pattern": "\\S"
+      "pattern": "\\S",
+      "maxLength": 256
     },
     "version": {
       "type": "string",
       "minLength": 1,
-      "pattern": "\\S"
+      "pattern": "\\S",
+      "maxLength": 128
     },
     "description": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 4096
     },
     "targets": {
       "type": "array",
@@ -45,7 +49,8 @@
           "target_id": {
             "type": "string",
             "minLength": 1,
-            "pattern": "\\S"
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
           },
           "maturity": {
             "enum": [
@@ -71,19 +76,23 @@
                 "step_id": {
                   "type": "string",
                   "minLength": 1,
-                  "pattern": "\\S"
+                  "maxLength": 64,
+                  "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
                 },
                 "dependencies": {
                   "type": "array",
                   "items": {
                     "type": "string",
-                    "pattern": "\\S"
-                  }
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+                    "maxLength": 64
+                  },
+                  "maxItems": 512
                 },
                 "toolchain": {
                   "type": "string",
                   "minLength": 1,
-                  "pattern": "\\S"
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
                 },
                 "argv": {
                   "type": "array",
@@ -91,16 +100,20 @@
                   "items": {
                     "type": "string",
                     "minLength": 1,
-                    "pattern": "\\S"
-                  }
+                    "pattern": "\\S",
+                    "maxLength": 8192
+                  },
+                  "maxItems": 256
                 },
                 "expected_artifacts": {
                   "type": "array",
                   "items": {
                     "type": "string",
                     "minLength": 1,
-                    "pattern": "\\S"
-                  }
+                    "pattern": "^(?!/)(?!.*\\\\\\\\)(?!.*:)(?!.*(?:^|/)\\\\.(?:/|$))(?!.*(?:^|/)\\\\.\\\\.(?:/|$))(?!.*(?:\\\\.| )(/|$))(?!.*(?:^|/)(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\\\.|/|$)).+$",
+                    "maxLength": 1024
+                  },
+                  "maxItems": 256
                 },
                 "timeout_seconds": {
                   "type": "integer",
@@ -108,10 +121,12 @@
                   "maximum": 86400
                 }
               }
-            }
+            },
+            "maxItems": 512
           }
         }
-      }
+      },
+      "maxItems": 128
     }
   }
 }
