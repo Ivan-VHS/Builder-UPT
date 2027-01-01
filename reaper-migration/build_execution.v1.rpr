@@ -1,0 +1,88 @@
+# Builder-UPT — Reaper-owned build plan admission and execution receipt contract.
+export make BUILD_STEP_SCHEMA := "builder_upt.build-step.v1"
+export make BUILD_PLAN_SCHEMA := "builder_upt.build-plan.v1"
+export make BUILD_RECEIPT_SCHEMA := "builder_upt.execution-receipt.v1"
+make ALLOWED_TOOLS := ["cmake", "ninja", "make", "cargo", "dotnet", "go", "zig", "python"]
+make MAX_ARGUMENTS := 128
+make MAX_TIMEOUT_SECONDS := 1800
+make MAX_CAPTURE_BYTES := 1048576
+
+export craft safe_relative_path(path) {
+    when kind(path) != "text" or size(trim(path)) == 0 or size(path) > 512 { yield false }
+    when starts_with(path, "/") or contains(path, "..") or contains(path, "\\") or contains(path, ":") {
+        yield false
+    }
+    yield true
+}
+
+export craft build_step(step_id, tool_id, arguments, working_directory, timeout_seconds, shell_enabled) {
+    when kind(step_id) != "text" or size(trim(step_id)) == 0 or size(step_id) > 80 {
+        yield [false, [], "step-id-invalid"]
+    }
+    when not contains(ALLOWED_TOOLS, tool_id) { yield [false, [], "tool-not-allowlisted"] }
+    when kind(arguments) != "list" or size(arguments) > MAX_ARGUMENTS {
+        yield [false, [], "argument-list-invalid"]
+    }
+    each argument in arguments {
+        when kind(argument) != "text" or size(argument) > 4096 or contains(argument, "\u0000") {
+            yield [false, [], "argument-invalid"]
+        }
+    }
+    when not safe_relative_path(working_directory) { yield [false, [], "working-directory-invalid"] }
+    when kind(timeout_seconds) != "number" or timeout_seconds < 1 or timeout_seconds > MAX_TIMEOUT_SECONDS or timeout_seconds % 1 != 0 {
+        yield [false, [], "timeout-out-of-range"]
+    }
+    when shell_enabled != false { yield [false, [], "shell-launchers-forbidden"] }
+    yield [true, [
+        BUILD_STEP_SCHEMA, step_id, tool_id, arguments,
+        working_directory, timeout_seconds, false
+    ], "ok"]
+}
+
+export craft execution_plan(steps, plan_id, reviewed) {
+    when kind(plan_id) != "text" or size(trim(plan_id)) == 0 { yield [false, [], "plan-id-required"] }
+    when kind(steps) != "list" or size(steps) < 1 or size(steps) > 256 { yield [false, [], "step-count"] }
+    when reviewed != true { yield [false, [], "review-before-execution-required"] }
+    vary ids := []
+    each step in steps {
+        when kind(step) != "list" or size(step) != 7 or step[0] != BUILD_STEP_SCHEMA {
+            yield [false, [], "step-record-invalid"]
+        }
+        when contains(ids, step[1]) { yield [false, [], "duplicate-step-id"] }
+        change ids := push(ids, step[1])
+    }
+    yield [true, [BUILD_PLAN_SCHEMA, plan_id, steps, "reviewed", false], "ready"]
+}
+
+export craft execution_request(plan, approved, local_session) {
+    when kind(plan) != "list" or size(plan) != 5 or plan[0] != BUILD_PLAN_SCHEMA {
+        yield [false, [], "build-plan-invalid"]
+    }
+    when plan[3] != "reviewed" or approved != true { yield [false, [], "explicit-approval-required"] }
+    when local_session != true { yield [false, [], "local-build-session-required"] }
+    yield [true, [
+        "reaper.web.host-action.v1",
+        "builder_upt.execution.start",
+        "builder_upt.local_process.execute",
+        true,
+        plan,
+        "direct-argv-no-shell",
+        MAX_CAPTURE_BYTES
+    ], "ready-for-native-executor"]
+}
+
+export craft validate_receipt(plan, receipt) {
+    when kind(plan) != "list" or size(plan) != 5 or plan[0] != BUILD_PLAN_SCHEMA {
+        yield [false, [], "build-plan-invalid"]
+    }
+    when kind(receipt) != "list" or size(receipt) != 7 or receipt[0] != BUILD_RECEIPT_SCHEMA {
+        yield [false, [], "receipt-invalid"]
+    }
+    when receipt[1] != plan[1] or kind(receipt[2]) != "text" or
+         kind(receipt[3]) != "number" or receipt[3] < 0 or
+         kind(receipt[4]) != "number" or receipt[4] < 0 or receipt[4] > MAX_CAPTURE_BYTES or
+         (receipt[5] != true and receipt[5] != false) or kind(receipt[6]) != "text" {
+        yield [false, [], "receipt-fields-invalid"]
+    }
+    yield [true, receipt, "execution-receipt-recorded"]
+}
