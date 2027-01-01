@@ -1,0 +1,35 @@
+# Reaper provider adapter over this repository's canonical implementation.
+# No command is launched and no world, filesystem, GPU or OS authority is granted here.
+import "build_graph.rpr" as build
+import "china_build_profile_v1.rpr" as profile
+
+export make PROVIDER_ID := "builder-upt.local"
+export make PROVIDER_RESULT_SCHEMA := "reaper.provider-result.v1"
+export make PROVIDER_ADAPTER_STATE := "partial"
+
+export craft provider_dispatch(operation, arguments) {
+    when kind(operation) != "text" or size(operation) == 0 or kind(arguments) != "list" {
+        yield [PROVIDER_RESULT_SCHEMA, PROVIDER_ID, "invalid", "error", "invalid-request"]
+    }
+    when operation == "build.resolve_order" {
+        when size(arguments) != 1 { yield [PROVIDER_RESULT_SCHEMA, PROVIDER_ID, operation, "error", "invalid-arity"] }
+        yield [PROVIDER_RESULT_SCHEMA, PROVIDER_ID, operation, "ok", build["resolve_order"](arguments[0])]
+    }
+    when operation == "build.cn_timeout_valid" {
+        when size(arguments) != 3 { yield [PROVIDER_RESULT_SCHEMA, PROVIDER_ID, operation, "error", "invalid-arity"] }
+        yield [PROVIDER_RESULT_SCHEMA, PROVIDER_ID, operation, "ok", profile["builder_cn_timeout_valid"](arguments[0], arguments[1], arguments[2])]
+    }
+    when operation == "build.cn_resource_budget" {
+        when size(arguments) != 4 { yield [PROVIDER_RESULT_SCHEMA, PROVIDER_ID, operation, "error", "invalid-arity"] }
+        yield [PROVIDER_RESULT_SCHEMA, PROVIDER_ID, operation, "ok", profile["builder_cn_resource_budget"](arguments[0], arguments[1], arguments[2], arguments[3])]
+    }
+    when operation == "build.cn_shell_execution_allowed" {
+        when size(arguments) != 3 { yield [PROVIDER_RESULT_SCHEMA, PROVIDER_ID, operation, "error", "invalid-arity"] }
+        yield [PROVIDER_RESULT_SCHEMA, PROVIDER_ID, operation, "ok", profile["builder_cn_shell_execution_allowed"](arguments[0], arguments[1], arguments[2])]
+    }
+    when operation == "build.cn_ci_gate" {
+        when size(arguments) != 4 { yield [PROVIDER_RESULT_SCHEMA, PROVIDER_ID, operation, "error", "invalid-arity"] }
+        yield [PROVIDER_RESULT_SCHEMA, PROVIDER_ID, operation, "ok", profile["builder_cn_ci_gate"](arguments[0], arguments[1], arguments[2], arguments[3])]
+    }
+    yield [PROVIDER_RESULT_SCHEMA, PROVIDER_ID, operation, "error", "unknown-operation"]
+}
