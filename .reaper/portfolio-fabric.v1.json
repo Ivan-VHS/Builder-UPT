@@ -1,0 +1,44 @@
+{
+  "schema": "ivan-vhs.reaper-portfolio-peer.v1",
+  "version": "1.0.0",
+  "repository": {
+    "id": "builder-upt",
+    "full_name": "Ivan-VHS/Builder-UPT"
+  },
+  "reaper": {
+    "repository": "Ivan-VHS/Reaper",
+    "fabric_schema": "ivan-vhs.reaper-portfolio-fabric.v1",
+    "registry_revision": "81f9a3b8688e337fe5cdfa9fec817692ab048cd4"
+  },
+  "role": "Local build and release orchestrator for toolchain discovery, reviewed plans, bounded execution, receipts and packaging.",
+  "authority": "Builder-UPT owns build planning, safe process execution, receipts and packaging; Reaper coordinates project contracts and consumes evidence.",
+  "exports": [
+    "builder-upt.build-receipt.v1",
+    "builder-upt.artifact-inventory.v1"
+  ],
+  "imports": [
+    "reaper.project-context.v1",
+    "reaper.build-intent.v1",
+    "sam.delivery-decision.v1"
+  ],
+  "routes": [
+    "hub-context-builder-upt",
+    "hub-export-builder-upt-artifact-inventory",
+    "hub-export-builder-upt-build-receipt",
+    "hub-special-builder-upt-build-intent",
+    "peer-builder-upt-sam-build-receipt",
+    "peer-sam-builder-upt-delivery-decision"
+  ],
+  "guardrails": [
+    "Build execution requires explicit reviewed intent and bounded argument arrays.",
+    "A plan is not proof that a build ran; receipts and artifact verification are required.",
+    "Secrets and private keys must not enter release archives."
+  ],
+  "verification": {
+    "files": [
+      "README.md"
+    ],
+    "validator": "scripts/validate_portfolio_fabric.py",
+    "mode": "contract-only"
+  }
+}
