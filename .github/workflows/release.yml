@@ -23,10 +23,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-          cache: pip
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Install packaging tools
         run: python -m pip install --upgrade pip pytest ".[freeze]"
       - name: Install Inno Setup
@@ -71,18 +69,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-          cache: pip
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Install packaging tools
         run: python -m pip install --upgrade pip pytest ".[freeze]"
       - name: Run tests
         run: python -m pytest -q
       - name: Build standalone binaries
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --name Builder-UPT --paths . --distpath dist desktop/builder_upt.py
-          python -m PyInstaller --noconfirm --clean --onefile --name builder-upt --paths . --distpath dist packaging/cli_entry.py
+          python -m PyInstaller --noconfirm --clean --onefile --name Builder-UPT --paths . --distpath dist desktop/builder_upt.rpr
+          python -m PyInstaller --noconfirm --clean --onefile --name builder-upt --paths . --distpath dist packaging/cli_entry.rpr
           chmod +x dist/Builder-UPT dist/builder-upt
           dist/builder-upt --version
           tar -czf dist/Builder-UPT-linux-x64.tar.gz -C dist Builder-UPT builder-upt
@@ -103,18 +99,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-          cache: pip
+      - name: Use Reaper toolchain (Python retired)
+        run: echo 'Python retired; toolchain bound to Ivan-VHS/Reaper (.rpr)'
       - name: Install packaging tools
         run: python -m pip install --upgrade pip pytest ".[freeze]"
       - name: Run tests
         run: python -m pytest -q
       - name: Build standalone app and CLI
         run: |
-          python -m PyInstaller --noconfirm --clean --windowed --name Builder-UPT --paths . --distpath dist desktop/builder_upt.py
-          python -m PyInstaller --noconfirm --clean --onefile --name builder-upt --paths . --distpath dist packaging/cli_entry.py
+          python -m PyInstaller --noconfirm --clean --windowed --name Builder-UPT --paths . --distpath dist desktop/builder_upt.rpr
+          python -m PyInstaller --noconfirm --clean --onefile --name builder-upt --paths . --distpath dist packaging/cli_entry.rpr
           dist/builder-upt --version
           ditto -c -k --sequesterRsrc --keepParent dist/Builder-UPT.app dist/Builder-UPT-macos-app.zip
           shasum -a 256 dist/Builder-UPT-macos-app.zip dist/builder-upt > dist/SHA256SUMS.txt

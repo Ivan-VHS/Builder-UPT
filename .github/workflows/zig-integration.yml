@@ -4,13 +4,13 @@ on:
   pull_request:
     paths:
       - "zig/**"
-      - "builder_upt/executor.py"
+      - "builder_upt/executor.rpr"
       - ".github/workflows/zig-integration.yml"
   push:
     branches: [main]
     paths:
       - "zig/**"
-      - "builder_upt/executor.py"
+      - "builder_upt/executor.rpr"
   workflow_dispatch:
 
 permissions:
@@ -35,10 +35,10 @@ jobs:
         working-directory: zig
         run: zig build --summary all
       - name: Verify Python ctypes and artifact-hash integration
-        run: python zig/tests/python_abi_smoke.py
+        run: reaper-c zig/tests/python_abi_smoke.rpr
         env:
           BUILDER_UPT_USE_ZIG_ARTIFACT_GUARD: "1"
       - name: Run Builder-UPT artifact execution tests with Zig guard enabled
-        run: python -m unittest discover -s tests -p test_executor.py
+        run: python -m unittest discover -s tests -p test_executor.rpr
         env:
           BUILDER_UPT_USE_ZIG_ARTIFACT_GUARD: "1"
