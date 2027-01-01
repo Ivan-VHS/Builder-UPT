@@ -1,0 +1,157 @@
+{
+  "schema": "ivhs.system-core.v1",
+  "version": "1.0.0",
+  "repository": "Ivan-VHS/Builder-UPT",
+  "product": "Builder-UPT",
+  "domain": "project manifest admission, build graph planning, toolchain discovery, approved execution and artifact receipts",
+  "runtime": "Python CLI/desktop with a Reaper-native planning and policy surface",
+  "architecture": {
+    "entrypoint": "composition",
+    "modules": [
+      {
+        "id": "manifest-admission",
+        "kind": "input-core",
+        "maturity": "implemented",
+        "sources": [
+          "builder_upt/manifest.py"
+        ],
+        "tests": [
+          "tests/test_manifest.py"
+        ],
+        "depends": [],
+        "owns": "Strict schema, bounds, duplicate-key and path admission."
+      },
+      {
+        "id": "build-graph",
+        "kind": "planning-core",
+        "maturity": "implemented",
+        "sources": [
+          "builder_upt/planner.py",
+          "reaper-ops/application_core.rpr"
+        ],
+        "tests": [
+          "tests/test_planner.py",
+          "reaper-ops/test_build_graph.rpr"
+        ],
+        "depends": [
+          "manifest-admission"
+        ],
+        "owns": "Deterministic dependency graph and reviewable execution plan."
+      },
+      {
+        "id": "execution-safety",
+        "kind": "execution-boundary",
+        "maturity": "partial",
+        "sources": [
+          "builder_upt/executor.py",
+          "builder_upt/receipts.py"
+        ],
+        "tests": [
+          "tests/test_executor.py",
+          "tests/test_receipts.py"
+        ],
+        "depends": [
+          "build-graph"
+        ],
+        "owns": "Approval-gated subprocess execution, cancellation and process-tree cleanup."
+      },
+      {
+        "id": "artifact-proof",
+        "kind": "delivery-core",
+        "maturity": "partial",
+        "sources": [
+          "builder_upt/manifest.py",
+          "builder_upt/receipts.py"
+        ],
+        "tests": [
+          "tests/test_packaging.py"
+        ],
+        "depends": [
+          "execution-safety"
+        ],
+        "owns": "Output inventory, checksums and immutable build receipts."
+      },
+      {
+        "id": "composition",
+        "kind": "composition",
+        "maturity": "implemented",
+        "sources": [
+          "repository_kernel.rpr",
+          "reaper-ops/application_core.rpr"
+        ],
+        "tests": [
+          "tests/test_application_entrypoint.py"
+        ],
+        "depends": [
+          "artifact-proof"
+        ],
+        "owns": "One Builder-UPT build-plan and verified-delivery flow."
+      }
+    ],
+    "lifecycle": {
+      "initial": "cold",
+      "states": [
+        "cold",
+        "validating",
+        "ready",
+        "degraded",
+        "stopping",
+        "stopped",
+        "failed"
+      ],
+      "transitions": {
+        "cold": [
+          "validating",
+          "failed"
+        ],
+        "validating": [
+          "ready",
+          "degraded",
+          "failed"
+        ],
+        "ready": [
+          "degraded",
+          "stopping",
+          "failed"
+        ],
+        "degraded": [
+          "ready",
+          "stopping",
+          "failed"
+        ],
+        "failed": [
+          "validating",
+          "stopping"
+        ],
+        "stopping": [
+          "stopped"
+        ],
+        "stopped": []
+      },
+      "readiness_rule": "ready is emitted only after every required dependency has completed its own initialization and verification"
+    }
+  },
+  "invariants": [
+    "Manifests are bounded, strict UTF-8 JSON with duplicate keys and non-standard constants rejected.",
+    "Build graphs reject duplicate IDs, missing dependencies and cycles before execution.",
+    "A build plan is reviewed and explicitly approved before process execution.",
+    "Artifacts are accepted only after path-boundary checks, inventory and hash verification."
+  ],
+  "boundaries": [
+    "The composition root orchestrates owned modules; it does not duplicate their domain algorithms.",
+    "Cross-repository capabilities are consumed through versioned contracts and explicit adapters, never shared mutable state.",
+    "A declared capability is not evidence of execution, hardware access, safety, or production readiness."
+  ],
+  "migration": {
+    "supersedes": [
+      "docs/RELEASE_CHECKLIST.md",
+      "docs/MANIFEST_AND_BUILD_GRAPH_V1.md"
+    ],
+    "policy": "The architecture graph is the active source of subsystem ownership and dependency truth. Legacy numeric registers remain historical evidence only; they are not runtime backlogs, completion scores, or independent authorities."
+  },
+  "verification": {
+    "validator": "tools/validate_system_core.py",
+    "command": "python tools/validate_system_core.py",
+    "ci_status": "pending"
+  }
+}
