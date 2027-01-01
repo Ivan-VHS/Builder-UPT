@@ -1,0 +1,61 @@
+{
+  "schema": "builder-upt.hyr-render-graph-build-plan.v1",
+  "task_id": "2027-01-01-hyr-cinematic-render-graph-v1",
+  "toolchain": {
+    "language": "C",
+    "standard": "C17",
+    "cmake_minimum": "3.20",
+    "warnings": [
+      "-Wall",
+      "-Wextra",
+      "-Wpedantic",
+      "-Wconversion",
+      "-Wshadow"
+    ],
+    "warnings_as_errors": true
+  },
+  "steps": [
+    {
+      "id": "configure",
+      "command": "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON",
+      "required": true
+    },
+    {
+      "id": "build",
+      "command": "cmake --build build --parallel",
+      "required": true
+    },
+    {
+      "id": "tests",
+      "command": "ctest --test-dir build --output-on-failure",
+      "required": true
+    },
+    {
+      "id": "sanitizers",
+      "command": "cmake -S . -B build-sanitize -DCMAKE_BUILD_TYPE=Debug -DHYR_ENABLE_SANITIZERS=ON -DBUILD_TESTING=ON",
+      "required": true
+    },
+    {
+      "id": "sanitizer-test",
+      "command": "cmake --build build-sanitize --parallel && ctest --test-dir build-sanitize --output-on-failure",
+      "required": true
+    },
+    {
+      "id": "shader-tools",
+      "command": "glslangValidator --version",
+      "required": false,
+      "gate": "Only required after a concrete GLSL/HLSL shader source is added; missing tools must not be recorded as shader validation success."
+    }
+  ],
+  "failure_policy": {
+    "stop_on_required_failure": true,
+    "missing_optional_tool": "record-not-available",
+    "never_synthesize_test_receipt": true
+  },
+  "artifact_receipt": {
+    "bind_source_revision": true,
+    "record_tool_versions": true,
+    "sha256_outputs": true,
+    "include_ctest_xml": true
+  }
+}
