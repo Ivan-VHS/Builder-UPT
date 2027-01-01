@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "task_id": "2027-01-01-portfolio-roadmap-auto-realization",
+  "repository": "Ivan-VHS/Builder-UPT",
+  "contribution": "Define the build-orchestration roadmap for project discovery, dependency-safe plans, bounded reviewed execution, reproducible receipts, artifact integrity and SAM delivery handoff.",
+  "deliverables": [
+    "docs/PORTFOLIO_ROADMAP_2027.md",
+    ".portfolio/task.json"
+  ],
+  "evidence": "Roadmap committed on feat/portfolio-roadmap-auto-realization-2027-01-01 at bb3e6dcf6a2d63dc24dbc631e85a9a404cb143497d30fc6667a4256f61eebd94. The task record is part of the same branch; local CI and remote main/global portfolio verification remain pending.",
+  "status": "implemented"
+}
